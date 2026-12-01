@@ -1,31 +1,205 @@
 
-import { Suspense } from 'react';
+"use client"
+// add the input for entering the task;
+// it should be inside the form - form should have onSubmit
+// add a button type= submit 
+// add useeffect to get the tasks from the backend 
 
-import type {Task} from "./lib/types.ts"
-import  {listTasks, createTask} from "./lib/tasks.ts"
+import { useEffect, useState, Suspense, type FormEvent } from 'react';
 
-async function TaskList() {
+import type { Task } from "./lib/types.ts"
 
-  let task:Task[]  = [];
-
-  task = await listTasks();
-   
-  return (<div>
- 
- {task.map((r) =>  ( <li key={r.id} className="flex items-center gap-3 border-b px-5 py-4 last:border-b-0">
-   <span>{r.id}</span>
-    <span aria-hidden="true">{r.done ? '✅' : '⬜'}</span>
-    <span className={r.done ? "text-slate-300 textline-through" : "" }>{r.title}</span>
-    
-    </li> 
-
- ))}
-
-  </div>)
-
-}
 
 export default function Home() {
+  // when page is loading we can set it true
+  const [loading, setLoading] = useState(false)
+  // we want to disable certain buttons during certain operations - post, put delete
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [title, setTitle] = useState("")
+  const [updateTitle, setUpdateTitle] = useState("")
+  const [editId, setEditId] = useState<Task['id']>()
+  // we can use this to trigger the useEffect -> get tasks in this case
+  const [reloadKey, setReloadKey] = useState('0')
+  // use this to fetch the tasts from the backend
+  useEffect(() => {
+    const loadTasks = async () => {
+      setLoading(true)
+      setError('')
+      try {
+        const resp = await fetch('/api/tasks',
+          {
+            method: 'GET',
+            cache: 'no-store'
+          })
+        if (!resp.ok) {
+          setLoading(false);
+          setError("Unable to load the tasks");
+          return;
+        }
+        const data: Task[] = await resp.json()
+        setTasks(data)
+        setLoading(false)
+      } catch (err) {
+        setError("Could not load the tasks. Check your connection and try again.")
+        setLoading(false)
+      }
+    }
+    void loadTasks();
+  }, [reloadKey]);
+
+
+  const addTask = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    console.log("Title", title)
+    const cleanTitle = title.trim()
+    if (!cleanTitle) {
+      setError("No title provided")
+      return;
+    }
+    // before calling the post api
+    setBusy(true)
+    try {
+      const resp = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'Application/json' },
+        body: JSON.stringify({ title: cleanTitle })
+      })
+      if (!resp.ok) {
+        setBusy(false);
+        setError("Unable to load the tasks");
+        return;
+      }
+      setTitle('')
+      setBusy(false)
+      setReloadKey(key => key + 1)
+    } catch (err) {
+      console.log("Error", err)
+      setBusy(false)
+      setError("Unable to post")
+    }
+  }
+
+  const updateTask = async (event: FormEvent<HTMLFormElement>, id: Task['id']) => {
+    event.preventDefault()
+    console.log("Update title", title)
+    const cleanTitle = title.trim()
+    if (!cleanTitle) {
+      setError("No title provided")
+      return;
+    }
+    // before calling the post api
+    setBusy(true)
+    try {
+      const resp = await fetch(`/api/tasks/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'Application/json' },
+        body: JSON.stringify({ title: cleanTitle })
+      })
+      if (!resp.ok) {
+        setBusy(false);
+        setError("Unable to load the tasks");
+        return;
+      }
+      setTitle('')
+      setBusy(false)
+      setReloadKey(key => key + 1)
+    } catch (err) {
+      console.log("Error", err)
+      setBusy(false)
+      setError("Unable to post")
+    }
+  }
+  const editTask = async (id: Task['id']) => {
+    event.preventDefault()
+    console.log("Update title", title)
+    const cleanTitle = updateTitle.trim()
+    if (!cleanTitle) {
+      setError("No title provided")
+      return;
+    }
+    // before calling the post api
+    setBusy(true)
+    try {
+      const resp = await fetch(`/api/tasks/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'Application/json' },
+        body: JSON.stringify({ title: cleanTitle })
+      })
+      if (!resp.ok) {
+        setBusy(false);
+        setError("Unable to load the tasks");
+        return;
+      }
+      setTitle('')
+      setEditId('')
+
+      setBusy(false)
+
+      setReloadKey(key => key + 1)
+    } catch (err) {
+      console.log("Error", err)
+      setBusy(false)
+      setError("Unable to post")
+    }
+  }
+
+
+  const deleteTask = async (id: Task['id']) => {
+    console.log("Id to delete", id)
+    setBusy(true)
+    try {
+      const resp = await fetch(`/api/tasks/${id}`, {
+        method: 'DELETE',
+      })
+      if (!resp.ok) {
+        setBusy(false);
+        setError("Unable to delete the task");
+        return;
+      }
+      setBusy(false)
+      setReloadKey(key => key + 1)
+    } catch (err) {
+      console.log("Error", err)
+      setBusy(false)
+      setError("Unable to delete")
+    }
+  }
+  const toggleTask = async (id: Task['id'], done: boolean) => {
+    console.log("Id to toggle", id)
+    setError('')
+    setBusy(true)
+    try {
+      const resp = await fetch(`/api/tasks/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ done }),
+      })
+      if (!resp.ok) {
+        setBusy(false);
+        setError("Unable to toggle the task");
+        return;
+      }
+      setBusy(false)
+      setReloadKey(key => key + 1)
+    } catch (err) {
+      console.log("Error", err)
+      setBusy(false)
+      setError("Unable to toggle")
+    }
+  }
+
+  const handleEdit = (id: Task['id'], title) => {
+    setEditId(id)
+    setUpdateTitle(title)
+    console.log("handleEdit", id)
+  }
+  const handleCancel = () => {
+    setEditId('')
+  }
+
+
   return (
     <main className="flex min-h-screen items-center justify-center px-6">
       {/* This small card proves Tailwind is active before we build the real UI. */}
@@ -33,15 +207,52 @@ export default function Home() {
         <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-violet-300">
           MiniTrack course
         </p>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+        <form onSubmit={addTask}>
+          <div className="flex flex-col">
+            <label className="mr-2 text-sm font-semibold text-stone-300">Add a new task</label>
+            <input placeholder="add your new task title" className="bg-slate-300 rounded p-2 text-gray-800"
+              value={title}
+              type="text"
+              onChange={event => setTitle(event.target.value)} />
+            <button type="submit" disabled={busy || loading} className="bg-blue-500 rounded py-2 my-2">add</button>
+          </div>
+        </form>
+        <p className="py-4 text-sm font-semibold test-sm uppercase tracking-[0.2em] text-violet-300">
           My Daily Tasks list
-        </h1>
-        <p className="mt-4 leading-7 text-slate-300">
-          The database, API routes, and interactive task board will be added one
-          lesson at a time.
         </p>
+
         <Suspense fallback={<p>Loading tasks...</p>}>
-        <TaskList />
+          <ul className="grid grid-cols-[auto_1fr_auto]">
+            {tasks.map(task => (
+              <li key={task.id} className="col-span-6 grid grid-cols-subgrid gap-4 border-b px-4 py-3">
+                <span>{task.id}.</span>
+                {/* if editingId = task.id then show  */}
+                {editId === task.id ? (
+                  <form onSubmit={() => editTask(task.id)}>
+                    <div className="flex justify-between ">
+                      <input placeholder="" className="bg-slate-300 rounded p-2 text-gray-800"
+                        value={updateTitle}
+                        type="text"
+                        onChange={event => setUpdateTitle(event.target.value)} />
+                      <button type="submit" disabled={busy || loading} className="bg-blue-500 rounded py-2 m-2">save</button>
+                      <button onClick={() => handleCancel()} disabled={busy || loading} className="bg-blue-500 rounded py-2 m-2">cancel</button>
+                    </div>
+                  </form>) :
+                  (<>
+                    <span className={task.done ? 'text-slate-500 line-through' : ''}> {task.title} </span>
+                    <button onClick={() => handleEdit(task.id, task.title)} disabled={busy || loading} className="bg-blue-500 rounded py-2 my-2">edit</button>
+                    <input
+                      type="checkbox"
+                      checked={task.done}
+                      disabled={busy || loading}
+                      onChange={() => void toggleTask(task.id, !task.done)}
+                    />
+                  </>)}
+
+                <button type="button" className="border border-amber-500 text-sm bg-red-400 rounded p-1" onClick={() => deleteTask(task.id)}>Delete</button>
+              </li>
+            ))}
+          </ul>
         </Suspense>
       </section>
     </main>

@@ -246,3 +246,21 @@ Interview-ready answer: A key identifies an item among its siblings so React can
  
 
  - Brain dump -> start with writing the input 
+
+ >> 11/27/2026
+
+ - today I am planning to do day 5 and day 6 before I go. The goal is to master the chapters 
+ - the first thing I learned is that inside useEffect we cannot call the async function directly; we have to create the async function inside the useEffect
+ - and then call it;
+ - This is what we did today for the day-01 -
+ - added the addTask, deleteTask, updateTask and (get -> in useEffect) when we add a new task; at the end of addTask we will refresh
+ - the useEffect by setReload key++ --> this is a dependency for the useEffect -whenever the setLoadKey changes, useEffect reruns and gets
+ - the new list; we could have also updated the POST returning the whole list again or the added item again; in the FE we could have added 
+ - that to the current list and displayed it --> but if we are doing some kind of filtering or data massaging its better to get the
+ -  new list again from the BE 
+ - for the table we are using grid system  
+ 
+
+ >> 11/28/2026
+ - make the patch, done and delete work 
+ - 

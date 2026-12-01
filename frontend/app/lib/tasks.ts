@@ -35,13 +35,23 @@ export async function setDone(done: boolean,id:string): Promise<Task | null> {
     'UPDATE tasks SET done=$1 WHERE id=$2 RETURNING id, title, done, created_at',[done,id],
   );
   const row = result.rows[0];
-  if (!row) throw new Error('Inserted task was not returned by PostgreSQL');
+  if (!row) return null;
   return {...row, created_at: row.created_at.toISOString()}
+}
+
+export async function updateTaskTitle(title: string, id: string): Promise<Task | null> {
+  const result = await getPool().query<TaskRow>(
+    'UPDATE tasks SET title=$1 WHERE id=$2 RETURNING id, title, done, created_at',
+    [title, id],
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  return { ...row, created_at: row.created_at.toISOString() };
 }
 
 export async function deleteTask(id:string): Promise<boolean> {
   const result = await getPool().query<TaskRow>(
-    'DELETE FROM tasks WHERE id=$2 RETURNING id',[id],
+    'DELETE FROM tasks WHERE id=$1 RETURNING id',[id],
   );
   return result.rowCount !== null && result.rowCount > 0;
 }
