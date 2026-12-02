@@ -263,4 +263,129 @@ Interview-ready answer: A key identifies an item among its siblings so React can
 
  >> 11/28/2026
  - make the patch, done and delete work 
- - 
+ - Mostly worked on the code --> update and delete works.
+ - The problem was in the payload I was sending from the frontend 
+
+ >> 11/29/2026
+
+ - today I will work on the updating the title/task 
+ - for update I need to send the ID and the attribute to update and its value
+ - I need to know when clicking on the update how the form opens -> idealy it should contain
+ - the older value 
+
+
+ >> 11/30/2026
+ - I plan to finish the edit functionality today. 
+ - Edit functionality is important as its needed in all the forms
+ - We will use inline edit. What it means is that the edit button will be available when the page loads. Clicking on the edit button will allow us to edit the input of the form also two other buttons would be visible when we have this edit view 
+    - save and cancel 
+- so what all we need to to make this happen -> when we click on the edit button --> handleEdit -> handleEdit will set the editId to that row. 
+- the title span will be displayed based on the condition -> if the editId = task.id then display the edit form 
+- else show the regular title 
+
+
+>> 12/01/2026 
+> every time the state changes to a different value in react component --> it re-renders, if the state changes to the same value -> it won't re-render
+- so the typical pattern we use for the focusing mouse onto the form input --> say we click on the edit button-> this will change the editId state --> we will use this to call a useeffect [editId] - inside the useeffect we will change the ref.current.focus() and ref.current.select() --> these will focus the mouse inside the input element and select the existing text inside the input.
+
+### React refs: focusing the edit input
+ 
+- `useRef` gives us a container with a `.current` property. It keeps the same
+  container between renders.
+- For a DOM ref, React puts the actual browser element in `.current` when the
+  element appears. When React removes the element, `.current` becomes `null`.
+- Changing `.current` does **not** cause a re-render. Use state for values that
+  should change what React displays.
+
+Example: click Edit to show an input, focus it, and select its text:
+
+```tsx
+import { useEffect, useRef, useState } from 'react';
+
+function EditExample() {
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState('Buy milk');
+  // This ref can hold a browser input element, or null.
+  const editInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editing) {
+      editInputRef.current?.focus();  // Put the cursor in the input.
+      editInputRef.current?.select(); // Highlight the existing text.
+    }
+  }, [editing]);
+
+  return editing ? (
+    <input
+      ref={editInputRef}
+      value={title}
+      onChange={event => setTitle(event.target.value)}
+    />
+  ) : (
+    <button type="button" onClick={() => setEditing(true)}>
+      Edit {title}
+    </button>
+  );
+}
+```
+
+**Sequence:**
+
+1. Click Edit; `setEditing(true)` changes state.
+2. React re-renders and puts the input on the page.
+3. Because the input has `ref={editInputRef}`, React sets
+   `editInputRef.current` to that input element.
+4. The effect runs after the update and calls `focus()` and `select()`.
+
+The `?.` means "call the method only if `current` is not null." In MiniTrack,
+`editId` plays the role of `editing`: changing it shows the selected task's
+edit input and triggers the effect. Calling `focus()` immediately after the
+state setter can be too early because the input may not exist yet.
+
+Other DOM element types: `useRef<HTMLDivElement>(null)` for a `<div>` and
+`useRef<HTMLButtonElement>(null)` for a `<button>`.
+
+
+- Ok so here are my notes for useRef --> its kind of a pointer to some html element; it could be a variable (similar to state but does not re-render the page). Now when we have attached it to some html element -> say input ; now say we want to focus the mouse on the input when we click on the edit --> how will we do it --> our goal should be to change the ref.current.focus() --> now this can be done by changing some state --> that state triggering useeffect --> that setting ref.current.focus()
+
+- so here are the steps --> first we define the ref 
+> const editInputRef = useRef<HTMLInputElement>(null)
+- attach it to the html element -> in our case we will attach it to the input element
+>>  <input placeholder="" className="bg-slate-300 rounded p-2 text-gray-800"
+>>                        ref={editInputRef}
+
+- with handleEdit (the button associated with this input) -> we will update editId state 
+>> const handleEdit = (id: Task['id'], title) => {
+>>    setEditId(id)
+>>    setUpdateTitle(title) 
+>>           }
+
+- this change in the editId would trigget useEffect --> 
+useEffect(() => {
+  if (editId) {
+    editInputRef.current?.focus();
+    editInputRef.current?.select();
+  }
+}, [editId]);
+
+- this will set the   
+    editInputRef.current?.focus();
+    editInputRef.current?.select();
+- above these would focus and select the text for the input 
+
+- now let us also look at how will we show the error? 
+- first of all we need to collect the error --> the error can occur while calling the backend api;
+- error can occur while parsing the response etc. When error occurs we setError and it rerenders the page 
+- In the page we have {error? (return error page): (return regular stuff) }
+- Ok now lets add the filter --> what will the filter do? 
+- Note that we have "done" attribute -> true or false. We want a dropdown filter that can show done, not done and all the tasks,
+- For that we can use <select html element for dropdown; define a new state called filter; filter 
+- Define a derived variable from tasks called filteredTasks -> if filter==='open' then only show done=open tasks etc. 
+- map the list based on the filtered tasks
+- make sure to define the filter types = all | open | done 
+- thing to remember how the select dropdwon works  - 
+>>       <select value={filter} onChange={event =>setFilter(event.target.value)}>
+>>          <option value="all">All</option>
+>>          <option value="open">Open</option>
+>>          <option value="done">Done</option>
+>>       </select>
