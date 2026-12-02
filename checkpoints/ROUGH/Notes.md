@@ -389,3 +389,19 @@ useEffect(() => {
 >>          <option value="open">Open</option>
 >>          <option value="done">Done</option>
 >>       </select>
+
+- Looks like I forgot everything about the route.ts 
+- Lets look at the DELETE function for easyness ---> first lets look at what all this route handler is suppose to do?
+- At a high level it is suppose to get the payload (body, headers, tokens, path params); validate the payload; apply logic -> read, write or delete from the db and then create a response and send back the response. 
+- So we I need to learn these things tomorrow (day-03) - do 2 sittings 
+
+Sitting 1 
+  1) how to get the palyload from the body 
+  2) from the path 
+  3) routecontext
+  4) what to validate 
+  5) how to read/write/delete from the DB 
+  6) how to create a response
+  
+Sitting 2
+  1) URL shortner
