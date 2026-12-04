@@ -405,3 +405,145 @@ Sitting 1
   
 Sitting 2
   1) URL shortner
+
+>> 12/2/2026
+
+- how to get the payload from the URL
+- define the routecontext type -
+- get the params from the routecontext 
+- so how exactly the routecontext work? -> it looks at the directory path and based on that it grabs the params - for example if the path is /api/tasks/[id]/route.ts then
+- we can get the id from the routecontext --> { params: Promise<id:string> }; now since its a promise we need to await to get the value out of the routecontext 
+- Before we proceed lets learn object destructuring in JS 
+```tsx
+const user = {name: "p": lname: "s"}
+const {name, lname} = user
+ or 
+ const name = user.name
+ const lname = user.lname
+ ```
+ - coming back to url params --> define the type for the routecontext 
+ - type rourecontext = {params: Promise<id:string>}
+ - const test = await params
+ -  const id = test.id 
+ >> or const {id} = await params
+ - the body will come from the request --> request is also a promise its of type Request 
+ - so in the route say for PATCH we will have 2 arguments - (request: Request, {params}: routecontext): Promise<Response>
+ - So here will be a typical pattern of the route handler 
+ - Get the is from the params -> you get it from the routecontext; validate the id
+ - get the body from the Request; validate the body
+ - if the id or the body are not good then send a response back --> 
+ >> return Response.json({error:'id incorrect'}, {status:400})
+ - lets take a break and learn about the JS object literal and JSON
+ - JS object literal - 
+ >> { error: 'error number1' }
+ - JSON -
+ >> {"error": "error number1" } // all text 
+ - converting between the object literal and json
+ > const convertedToJson = JSON.stringify({error: 'error number1'})
+ > const convertedToObject = JSON.parse({"error": "error number1"})
+- coming back to the response, when we return (Response.json is a standard web api response)
+> Response.json({error:'error number 1'}, {status:400}) --> the client receives
+> HTTP/1.1 400 Bad Request
+> Content-Type: application/json
+> {"error":"error number1"} // so the client/frontend receives the JSON
+- ok now we have covered the response when validation fails; when validation does not fail we call the patch function --> say for title update or done; then we send back the response;
+- so now lets look at the patch function - 
+ `UPDATE tasks SET title=$1, done=$2 WHERE id=$3 RETURNING title, id, done`,[title,done,id] <- these are variables defined somewhere
+
+
+
+- Ok, I think enough of FE; lets work on URL shortner 
+- url shortner is used as links in chat responses, arcticles etc.
+- so at a high level the system should take a long URL as a payload; create a short url, save it and send back the response; 
+- when user clicks on the short URL, the long URL along with 301 or 302 is sent back as a response. This re-directs the user to the long url page
+- Ok now lets start with the document -->
+- Ok, I will start with the resuirements 
+>> Functional requirements
+- Can anyone create the SURL? or user needs to login?
+- Do they need to have a TTL? is custom alias needed?
+- Are we going to collect the click analytics or the analytics need to be real time?
+- Should the link re-direct permanently or the destination may change. 
+- What should happen to expired, invalid or disabled links?
+
+>> Actions
+- user submits the long url and receives a short URL
+- user clicks on the surl and is re-directed to lurl
+- there is no TTL
+- custom alias and analytics are optional extentions.
+- redirect should be fast and highly available. Creating surl can take time. 
+
+>> Now lets look at the non functional requirements - scaling - we do this to identify the bottlenecks 
+>> we can refine these numbers later based on our dicsussion
+- users/month ?, requests/month? payload size? DB requirements? storage requirements?
+- Assuming 100 million new links per month 
+- Redirect/or read happens 100 times more than the link creating R:W is 100:1 ratio
+- the record along with indexs and metadata is about 1KB
+- the service should be highly avilable even if the one part of the service breaks down
+
+>> Based on above lets do some estimations -
+- 100 mi links / month -> 100/30 -> 3.3 m new links per day 
+- with 100:1 R:W ratio --> 3.3x100 -> 330 m read requests per day 
+- with 1KB storage for each link 1KB x 100 M => 100GB **storage requirement** per month ++. <span style="color:red">This is before replication and backup</span>
+
+## - Now lets look at the API
+
+ - <mark>POST API for sending the LUR </mark>
+ -  method: POST 
+    url: /myapp/createsurl
+    body: JSON.stringify({lurl: "lurl", customm_alias: null, expires_at:null})
+ - Response:
+   {"surl":"http://app.ly/abcd", "expires_at": null}
+- Redirect :  GET /{code} or GET /abcd 
+- Inside our db we will have {code: abcd, lur; ".....longurl...."}
+- the response of GET will be 301 found, location: ..longurl.. and browser will go to that 
+- with 301 the long url is permanent and ca be cached for a long time next time the browser may not even call our service
+- with 302, the lurl is temporary, could be cached for short time
+- I would use 302 for now
+- Now we need to use a strategy to create a short code for the lurl
+- For uniqueness and covering large number of links we can use base 62 (a-z, A-A, 0-9) - with base 62 7 charaters can 
+- represent 3.5 T unique links 
+- Ok we will start with generating unique number (we can use postgress, or blocks of numbers per server in distributed system). Then convert that number to base62 and save it as a code - abcd456 --> the short url code 
+- Now once we have a unique number why do we convert it to base62? --> because we will have millions of requests per month and very soon we would have covered billions of numbers so the length would be too long -> a billion has 10 digits 
+- hence base62 would give us a shorter number 
+- what would be the schema? --> 
+>> code  as primary key
+>> longurl:
+>> created_at:
+>> user: -> who created it
+#### - how would this work?
+write path<span style="color: red;">****</span>
+ 1) user sends a lurl
+ 2) the service converts it to surl (a code)
+ 3) saves it in the db and sends back success
+ 
+ read path <span style="color: red;">****</span>
+ 1) user clicks on the surl; the code is sent to the service 
+ 2) the service looks up the db and retrives the lurl with the redirect code
+ 3) the browser gets the lurl and redirect code and goes to the lurl page 
+
+- the above is a very simplistic explanation --> we are using same paths for read and write; now since the read is 100 times higher than write we can have separate paths for those. 
+
+
+#### 3/12/2026
+- finish the backend coding 
+- finish the url shortner
+- do the RAG half way 
+- one DSA
+- review 
+
+- Start with the RAG - retrive augment generate 
+- Questions to ask 
+ - Are the doc public, private, web pages 
+ - Whats the latency requrement, cost targets and service availability
+ - How fast the latest documents uploaded should be available for search
+ - Does it have a single QA capability or does it need to support context from the previous conversation.
+ - Should the answers be from the retrived documents or can it add answer from general model.
+ - Should the answer include citation?
+
+ I thinks thats good for now for the RAG stuff, get back to the URL shortner 
+ - The basic design would have one Application server that would do both the SURL generation saving it to DB -> WRITE and decoding the SURL and responding with the LURL (READ)
+ - But given 100:1 R:W ratio its better to separate the tasks; so we will have seperate service to generate the surl and another one to retrive/read -> to start with we can have common database 
+ - We can also have a cache between the DB and the retrival service. 
+ - To support the analytics we can also have a change pipeline/analytics queue that will feed the analytics workers, analytics workers can store the analytics data into some datalake/or verical db like redshift for query and generating reports 
+ - For scaling we can have multiple application servers fronted by a load balancer for write, sililarly we can have load balancer for the read/redirect service, we can have distributed cache
+
