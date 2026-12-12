@@ -547,3 +547,13 @@ write path<span style="color: red;">****</span>
  - To support the analytics we can also have a change pipeline/analytics queue that will feed the analytics workers, analytics workers can store the analytics data into some datalake/or verical db like redshift for query and generating reports 
  - For scaling we can have multiple application servers fronted by a load balancer for write, sililarly we can have load balancer for the read/redirect service, we can have distributed cache
 
+#### 12/12/2026
+
+##### Min target 
+- 2 2 pointer problems 
+- URL shortner for 40 mins 
+- FE for 40 mins 
+##### Max target 
+- 2 2 pointer problems 
+- URL shortner for 40 mins 
+- FE for 40 mins 
