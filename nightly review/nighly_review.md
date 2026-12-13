@@ -180,6 +180,68 @@ drop to 2.
 
 ---
 
+## Tomorrow: 2026-12-13 (Sunday)
+
+Official plan: **Sundays off** ([prep calendar](../lessons/interview-prep/README.md)).
+Do **not** start a 7-hour day. Tomorrow is **recall**, not new chapters.
+
+Next calendar lesson is **Monday 14 Dec**:
+[Prep Day 17 — deploy + tree BFS](../lessons/interview-prep/prep-day-17.md).
+
+### Goal
+
+Say Friday’s cards without the long docs. If a card is blank, click **only**
+that link, then look away again.
+
+### Morning (20–30 min) — closed book
+
+Phone/laptop closed for the answers. Write in
+[Notes.md](../checkpoints/ROUGH/Notes.md):
+
+1. Draw: `Client → ? → ? → app → ?` and Redis.
+2. Four lines: Gateway / LB / Redis / Postgres.
+3. API key vs JWT: what is sent at **login** vs on **POST /tasks**?
+4. Write this type from memory, then `await` it:
+
+   ```ts
+   { params: Promise<{ id: string }> }
+   ```
+
+5. One sentence: when do you `throw` vs only `console.error`?
+
+Then open tonight’s score table and mark got it / half / blank. **Only
+blanks** get a click.
+
+### Optional (45–60 min, only if you want)
+
+Stay on sliding window. Do **not** start trees.
+
+- Cover [`subarry_k_diff_integers`](../dsa-python/B75/pratctice1.py).
+- On paper: `[1, 2, 11, 2, 2, 3]`, `k = 3`.
+- Write `l`, `r`, `mymap`, then the `tmp` walk for the first time `len == 3`
+  (`[1, 2, 11]`) and for `[2, 11, 2, 2, 3]`.
+- If that is easy: rewrite the function in the practice file **without**
+  looking, then compare.
+
+Skip the interview `atMost(k) - atMost(k-1)` trick until you can peel `tmp`
+aloud.
+
+### 9:00 pm
+
+Same nightly file. Add a `## 2026-12-13 (Sunday)` block only if you learned
+something **new**. If you only recalled Friday, just rescore the table.
+
+Do **not** reread system-design-concepts or the TypeScript primer cover to
+cover.
+
+### Monday (preview, not tomorrow)
+
+[Prep Day 17](../lessons/interview-prep/prep-day-17.md) if you are on the
+calendar. If MiniTrack deploy feels jumpy, use Monday morning for Friday
+blanks first, then one new thing.
+
+---
+
 ## Next nights
 
 Copy the block below when you learn something new. Keep old dates in this file.
