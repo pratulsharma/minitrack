@@ -334,3 +334,53 @@ def subarrays_withsum_k(arr, k):
 
 
 subarrays_withsum_k([1, 0, 1, 1, 1, 0, 0, 0], 2)
+
+## find the subarray with k different integers 
+
+## [1,2,11,2,2,3,4,5,1,2] k=3
+## how to solve it?
+# start a dict with no integers; keep adding the freq of the integers 
+# when the length of the dict is 3 then that is one of the answer 
+# when length > 3 then move l ; remove it from the dict; if its freq = 0 then remove it from the dict 
+
+def subarry_k_diff_integers(arr,k):
+    l, r = 0, 0
+    mymap = {}
+    subarrays = []
+
+    while r < len(arr):
+        if arr[r] not in mymap:
+            mymap[arr[r]] = 1
+        else:
+            mymap[arr[r]] += 1
+
+        # too many kinds: drop from the left
+        while len(mymap) > k:
+            mymap[arr[l]] -= 1
+            if mymap[arr[l]] == 0:
+                del mymap[arr[l]]
+            l += 1
+
+        # [l, r] has at most k kinds. if exactly k, also shorter
+        # windows that still have k kinds (same as extra zeros for sum=k)
+        if len(mymap) == k:
+            tmp = dict(mymap)
+            start = l
+            while start <= r and len(tmp) == k:
+                subarrays.append(arr[start:r + 1])
+                tmp[arr[start]] -= 1
+                if tmp[arr[start]] == 0:
+                    del tmp[arr[start]]
+                start += 1
+
+        r += 1
+
+    print("count", len(subarrays))
+    print("Subarray", subarrays)
+    return subarrays
+
+subarry_k_diff_integers([1,2,11,2,2,3,4,5,1,2], 3)
+
+
+
+

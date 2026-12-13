@@ -55,3 +55,13 @@ export async function deleteTask(id:string): Promise<boolean> {
   );
   return result.rowCount !== null && result.rowCount > 0;
 }
+
+// practice javascript
+
+export async function createTask2(task:Task): Promise<Task| null> {
+
+  // db query --> pass the task in the query and save it in the db 
+  const result = await getPool().query
+console.log("test")
+return "something"
+}

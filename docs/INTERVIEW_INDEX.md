@@ -10,6 +10,7 @@ debugging, system design, and mock interviews, use the
 | Event loop / microtasks | `lessons/day-01.md`, `exercises/js-predictions.js` | Why does Promise `.then` beat a timer? |
 | Node-specific `nextTick` | `lessons/day-02.md` | What is the Node-specific queue nuance? |
 | Promise / async-await | `lessons/day-02.md` | What is the difference between awaiting and blocking? |
+| TypeScript labels (`:` vs `<>`, `type`) | `docs/TYPESCRIPT_PRIMER.md` | Where do types go? `Promise<Task>` vs `title: string`? |
 | Closures | `lessons/day-02.md`, `exercises/js-predictions.js` | What variables does a returned function retain? |
 | HTTP / status codes | `checkpoints/day1/server.cjs`, `frontend/app/api/tasks/route.ts` | Why 200 vs. 201 vs. 404? |
 | JSON request body stream | `checkpoints/day2/server.cjs`, `frontend/app/api/tasks/route.ts` | How does a Route Handler parse JSON? |

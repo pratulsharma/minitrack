@@ -5,15 +5,21 @@
 not come back, click **Full notes** and reread only that section. Do not reread
 the whole long document.
 
-Full concept file:
-[system-design-concepts.md](../lessons/system-design/system-design-concepts.md)
+Full notes:
+
+- [system-design-concepts.md](../lessons/system-design/system-design-concepts.md)
+- [TypeScript primer](../docs/TYPESCRIPT_PRIMER.md)
+- [PATCH route](../frontend/app/api/tasks/[id]/route.ts)
+- [tasks.ts](../frontend/app/lib/tasks.ts)
+- [DSA practice](../dsa-python/B75/pratctice1.py)
 
 ---
 
 ## 2026-12-12 (Friday)
 
-Learned: API gateway vs load balancer, how the gateway knows the user, Redis
-quota vs Postgres writes.
+Learned: API gateway vs load balancer; identity (API key vs JWT, one
+credential); Redis quota; TypeScript `:` / `<>` / `params`; `throw` vs
+`console.error`; sliding window with **k distinct integers**.
 
 Memory hook (try this first, then cover it):
 
@@ -49,8 +55,9 @@ user id. Gateway verifies it, then takes `user:123`. Endpoint comes from method
 - [Full: do not trust a user-id header](../lessons/system-design/system-design-concepts.md#21-do-not-trust-a-user-id-header)
 - [Full: API key](../lessons/system-design/system-design-concepts.md#22-api-key)
 - [Full: JWT](../lessons/system-design/system-design-concepts.md#23-login-token-jwt)
-- [Full: IP fallback](../lessons/system-design/system-design-concepts.md#24-ip-as-a-weak-fallback)
+- [Full: IP fallback](../lessons/system-design/system-design-concepts.md#25-ip-as-a-weak-fallback)
 - [Interview Q3](../lessons/system-design/system-design-concepts.md#q3-how-does-the-gateway-know-the-user-for-a-per-user-quota)
+- [Concept cards](../lessons/system-design/system-design-concepts.md#concept-cards-what--why--how--where)
 
 ### 3. Where the rate-limit counter lives
 
@@ -85,6 +92,77 @@ Allowed: verify JWT → Redis allow → LB → app → INSERT. Denied: Redis den
 - [Full diagrams](../lessons/system-design/system-design-concepts.md#4-whiteboard-diagrams)
 - [One-minute recap](../lessons/system-design/system-design-concepts.md#6-one-minute-recap)
 
+### 5. TypeScript labels
+
+**Short:** `name: Type` labels a value. `Box<Type>` fills a box (`Promise<Task>`,
+`query<TaskRow>`). Name object shapes with `type`. JSON starts as `unknown`.
+
+**Recall prompt:** `:` vs `<>`? When do you write `type Task`?
+
+- [TypeScript primer](../docs/TYPESCRIPT_PRIMER.md)
+- [Where a type can sit](../docs/TYPESCRIPT_PRIMER.md#2-where-a-type-can-sit)
+- [`:` vs `<>`](../docs/TYPESCRIPT_PRIMER.md#3--vs-)
+
+### 6. API key vs JWT (one credential, not both)
+
+**Short:** API key = long-lived **machine** secret, **looked up**. JWT =
+short-lived **login** proof, **signature** then `sub`. Browser: password
+**once** at login, then **JWT only**. Script: **API key only**, no login. Never
+both on one request. Never trust `X-User-Id`.
+
+**Recall prompt:** What is sent at login vs on `POST /tasks`? Why not both?
+
+- [API key](../lessons/system-design/system-design-concepts.md#22-api-key)
+- [JWT](../lessons/system-design/system-design-concepts.md#23-login-token-jwt)
+- [API key vs JWT](../lessons/system-design/system-design-concepts.md#24-api-key-vs-jwt)
+- [One credential, not both](../lessons/system-design/system-design-concepts.md#241-one-credential-not-both)
+- [Q3b / Q3c](../lessons/system-design/system-design-concepts.md#q3b-when-do-you-use-an-api-key-vs-a-jwt)
+
+### 7. `params: Promise<{ id: string }>`
+
+**Short:** Read inside out. `{ id: string }` = URL piece. `Promise<...>` = must
+`await`. Outer `{ params: ... }` = second argument to `PATCH`. Body is
+`request`, not `params`.
+
+**Recall prompt:** Why `await params`? Where does `"abc123"` come from vs
+`{ done: true }`?
+
+- [TypeScript primer — MiniTrack map](../docs/TYPESCRIPT_PRIMER.md#10-minitrack-map)
+- [PATCH route](../frontend/app/api/tasks/[id]/route.ts)
+
+### 8. `throw` vs `console.error`
+
+**Short:** `console.error` only logs; the function continues. `throw` fails
+again for the caller. HTTP handler: log + `return` 400/500, **do not** rethrow.
+Helper: **rethrow** so PATCH does not turn a DB crash into a fake 404. Optional
+work (metrics): log only.
+
+**Recall prompt:** If `setDone` catches and returns `undefined`, what status
+does PATCH send?
+
+- [PATCH catch](../frontend/app/api/tasks/[id]/route.ts)
+
+### 9. `export createTask2 = ...` is invalid
+
+**Short:** `export` needs `function` or `const`. Use
+`export const createTask2 = async () => {}` or `export async function createTask2()`.
+
+**Recall prompt:** Why does the editor say “Declaration or statement expected”?
+
+- [tasks.ts](../frontend/app/lib/tasks.ts)
+
+### 10. Subarrays with k distinct integers
+
+**Short:** Grow `r`, add to `mymap`. If `len(mymap) > k`, shrink `l`. If
+`len == k`, copy `tmp = dict(mymap)` and peel `start` from `l` while kinds stay
+`k`. Do not skip the peel: `[2,11,2,2,3]` and `[11,2,2,3]` are both valid.
+Without `start += 1` the inner `while` hangs. `[1,2,11]` saves once, then kinds
+drop to 2.
+
+**Recall prompt:** Why `tmp`? Why not only `append(arr[l:r+1])`?
+
+- [pratctice1.py](../dsa-python/B75/pratctice1.py)
+
 ### Tonight’s score
 
 | Concept | Got it | Half | Blank → clicked full notes |
@@ -93,6 +171,12 @@ Allowed: verify JWT → Redis allow → LB → app → INSERT. Denied: Redis den
 | How gateway knows the user | | | |
 | Redis vs Postgres | | | |
 | Allow vs 429 path | | | |
+| TypeScript `:` vs `<>` | | | |
+| API key vs JWT / one credential | | | |
+| `await params` | | | |
+| `throw` vs `console.error` | | | |
+| `export const` vs `export name =` | | | |
+| k distinct integers + `tmp` | | | |
 
 ---
 

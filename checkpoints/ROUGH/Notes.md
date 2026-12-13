@@ -557,3 +557,23 @@ write path<span style="color: red;">****</span>
 - 2 2 pointer problems 
 - URL shortner for 40 mins 
 - FE for 40 mins 
+
+--- make notes for this today ------
+- coming back to the FE app after a long time 
+- lets review the route.ts file 
+- this file would server the FE request 
+    - for GET request --> it get the params --> extract whatever is needed from the param --> validates it ; calls the function that deals with the DB ; creates the response and sends it back; for the GET function we have "params" as an argument;
+    and Promise as a response. 
+    - Here's an example --> 
+
+    - for GET request we don't need any argument in the function
+    async function GET():Promise< Response> // note that for GET we do not have 
+     try{
+
+     } catch (err) {
+
+     }
+
+    type RouteContext = { params: Promise<{id: string}> } // this means that params.is is not valid - {id} = await params is valid because params is async 
+    - lets finish the primer on ts 
+    - 
