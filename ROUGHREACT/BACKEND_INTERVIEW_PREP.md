@@ -4,7 +4,7 @@ One beginner-friendly document for **full-stack engineers preparing for backend
 interviews**. Build a small owner-scoped task API, explain it aloud, break it
 deliberately, and test the failures.
 
-This is the backend companion to the [React guide](../ROUGHREACT/doc.md).
+This is the backend companion to the [React guide](./doc.md).
 It does not replace that guide or modify your learner apps. All implementation
 paths in this document are inside a **new, separate practice directory**
 called `backend-interview-lab/`. Code is introduced progressively, not copied
@@ -371,7 +371,10 @@ export function reportError(res: ServerResponse, error: unknown) {
   const expected = error instanceof HttpError;
   if (!expected) {
     // Deliberately omit SQL parameters, bodies, credentials, and raw driver details.
-    console.error(JSON.stringify({ event: "request_failed", category: "unexpected" }));
+    console.error(JSON.stringify({
+      event: "request_failed", category: "unexpected",
+      requestId: res.getHeader("X-Request-Id"),
+    }));
   }
   if (expected && (error.status === 413 || error.status === 415)) {
     res.setHeader("Connection", "close");
@@ -433,8 +436,8 @@ export function createInput(value: unknown) {
 }
 
 export function versionInput(value: unknown): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) {
-    throw new HttpError(400, "INVALID_INPUT", "Version must be a positive safe integer");
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 2_147_483_647) {
+    throw new HttpError(400, "INVALID_INPUT", "Version must fit a positive PostgreSQL integer");
   }
   return value;
 }
@@ -907,8 +910,12 @@ export async function updateTask(
   id: string,
   input: { title: string; done: boolean; version: number },
 ): Promise<Task> {
-  if (!await getTask(ownerId, id)) {
+  const current = await getTask(ownerId, id);
+  if (!current) {
     throw new HttpError(404, "NOT_FOUND", "Task not found");
+  }
+  if (current.version === 2_147_483_647) {
+    throw new HttpError(409, "VERSION_LIMIT", "Task version limit reached");
   }
   const result = await pool.query<TaskRow>(
     `UPDATE tasks SET title = $3, done = $4, version = version + 1
@@ -955,6 +962,8 @@ owned read distinguishes unavailable resources (404) from update conflicts
 (409); the UPDATE predicate is what actually prevents lost edits. A deletion
 between read and update also produces 409. DELETE is an unconditional
 owner-scoped delete, not a version-protected operation in this exercise.
+Validation matches PostgreSQL's integer bounds. Reaching the version maximum
+returns an explicit conflict rather than attempting an overflowing increment.
 
 ```mermaid
 sequenceDiagram
@@ -1578,12 +1587,13 @@ test("create validates type, shape, length and trimmed title", () => {
   }
 });
 
-test("edit requires boolean done and a positive safe expected version", () => {
+test("edit requires boolean done and an expected version within database bounds", () => {
   assert.deepEqual(updateInput({ title: "x", done: false, version: 1 }),
     { title: "x", done: false, version: 1 });
   assert.throws(() => updateInput({ title: "x", done: "false", version: 1 }));
   assert.throws(() => updateInput({ title: "x", done: false, version: 0 }));
   assert.throws(() => updateInput({ title: "x", done: false, version: 1.5 }));
+  assert.throws(() => updateInput({ title: "x", done: false, version: 2_147_483_648 }));
 });
 
 test("pagination is bounded and rejects ambiguous or invalid parameters", () => {
@@ -1782,6 +1792,12 @@ test("two parallel edits using the same version yield one success and one confli
   assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
   const current = await request(`/tasks/${task.id}`, tokenA);
   assert.equal((await current.json() as TaskBody).version, 2);
+  await pool.query("UPDATE tasks SET version = $1 WHERE owner_id = $2 AND id = $3",
+    [2_147_483_647, ownerA, task.id]);
+  const exhausted = await request(`/tasks/${task.id}`, tokenA, "PATCH",
+    { title: "No overflow", done: true, version: 2_147_483_647 });
+  assert.equal(exhausted.status, 409);
+  assert.equal((await exhausted.json() as { error: { code: string } }).error.code, "VERSION_LIMIT");
 });
 
 test("a failed second write rolls back the first write on the same connection", async () => {
@@ -2227,7 +2243,7 @@ must earn its operational cost.
 ## Optional follow-on track - not prerequisites for this guide
 
 After you can rebuild the core API, follow the repository's
-[optional infrastructure roadmap](./APP_BUILD_ROADMAP.md#optional-infrastructure-and-scaling-track):
+[optional infrastructure roadmap](../docs/APP_BUILD_ROADMAP.md#optional-infrastructure-and-scaling-track):
 Docker, CI/CD, query plans, pool sizing, caching, load testing, observability,
 load balancing, and finally Kubernetes if justified.
 
@@ -2235,6 +2251,24 @@ For interview architecture walkthroughs, see the
 [system-design notes](../lessons/system-design/README.md), especially the rate
 limiter, URL shortener, feed, and chat designs. Connect their scale trade-offs
 to the concrete request, identity, persistence, and concurrency foundations here.
+
+## What was verified for this recipe
+
+The runnable snippets were extracted into an isolated practice project and
+checked with Node.js 24 and PostgreSQL 18:
+
+- Type-check and JavaScript compilation.
+- Three pure validation tests and nine real HTTP/PostgreSQL integration tests.
+- Deliberate removal of the version predicate: the concurrency test failed
+  with two successful edits; restoring it made the suite pass.
+- Initial HTTP example, local credential issuance, compiled API CRUD, and
+  persistence across independent database connections.
+- Database-outage behavior: liveness 200 and readiness 503; graceful SIGTERM exit.
+- Local rendering of all 17 Mermaid diagrams, document structure, and local links.
+
+These checks do not certify every PostgreSQL version or a public production
+deployment. Real identity-provider integration, cloud networking/TLS, backup
+restoration, and representative load testing remain deployment-specific work.
 
 ## Official references
 
