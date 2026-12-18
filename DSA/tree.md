@@ -1,6 +1,11 @@
 # Trees for DSA Interviews: Learn the Patterns
 
+[100-question roadmap](./README.md) | [Previous: stacks and queues](./stacks-queues.md) | [Next: graphs](./graphs.md)
+
 Learn tree problems in Python, from fundamentals to hard interview questions. The solutions use **iteration**, a stack, or a queue instead of recursion.
+
+The original local problem numbers are preserved. In the 100-question set,
+Problems 1-12 are **Q59-Q70** respectively; use the mapping below to navigate.
 
 ## How to use this guide
 
@@ -72,6 +77,92 @@ flowchart TD
 
 **Time and space vocabulary:** `n` is node count, `h` is maximum depth in nodes, and `w` is maximum level width. In a binary tree, iterative DFS often uses `O(h)` stack space; BFS uses `O(w)` queue space. Both can be `O(n)` in the worst case. Count output storage separately when returning a list.
 
+### Pattern memory cards
+
+| Global questions | Local problems | Memory phrase and reusable code |
+|---|---|---|
+| [Q59](#q59), [Q60](#q60), [Q61](#q61) | 1-3 | "Stack the node with the state needed on arrival." See DFS card. |
+| [Q62](#q62), [Q63](#q63) | 4-5 | "Freeze the level size before adding children." See BFS card. |
+| [Q64](#q64), [Q65](#q65) | 6-7 | "Go left, pop, then go right." See inorder card. |
+| [Q66](#q66) | 8 | "Carry every ancestor's bounds." The bounds solution is the reusable template. |
+| [Q67](#q67), [Q68](#q68) | 9-10 | "Children return answers before the parent combines them." See postorder card. |
+| [Q69](#q69) | 11 | "Remember parents, then walk upward." Reuse the parent-map construction in its solution. |
+| [Q70](#q70) | 12 | "Record empty children to preserve shape." Reuse the BFS codec in its solution. |
+
+#### DFS card: node plus state
+
+This generator yields a node and its node-based depth. A **generator** uses
+`yield` to produce one item at a time; the caller can process it without
+building the whole result list. For path sum, replace depth with the path sum.
+
+```python
+def dfs_depth_pattern(root):
+    stack = [(root, 1)] if root is not None else []
+    while stack:
+        node, depth = stack.pop()
+        yield node, depth
+        if node.right is not None:
+            stack.append((node.right, depth + 1))
+        if node.left is not None:
+            stack.append((node.left, depth + 1))
+```
+
+#### BFS card: one level per loop
+
+```python
+from collections import deque
+
+
+def bfs_level_pattern(root):
+    queue = deque([root]) if root is not None else deque()
+    while queue:
+        level = []
+        for _ in range(len(queue)):
+            node = queue.popleft()
+            level.append(node)
+            if node.left is not None:
+                queue.append(node.left)
+            if node.right is not None:
+                queue.append(node.right)
+        yield level
+```
+
+#### Inorder card: sorted only for a BST
+
+```python
+def inorder_pattern(root):
+    stack = []
+    current = root
+    while current is not None or stack:
+        while current is not None:
+            stack.append(current)
+            current = current.left
+        current = stack.pop()
+        yield current
+        current = current.right
+```
+
+#### Postorder card: defer the parent
+
+```python
+def postorder_pattern(root):
+    stack = [(root, False)] if root is not None else []
+    while stack:
+        node, ready = stack.pop()
+        if ready:
+            yield node
+            continue
+        stack.append((node, True))
+        if node.right is not None:
+            stack.append((node.right, False))
+        if node.left is not None:
+            stack.append((node.left, False))
+```
+
+All four patterns take `O(n)` traversal time. DFS, inorder, and postorder
+stacks use `O(h)` space; BFS uses `O(w)`. A consumer that stores results, heights,
+or a parent map must add that storage to the bound.
+
 ## 3. Pattern: DFS with a stack
 
 A stack is **last in, first out**. Add the right child before the left child when you want to process the left child first.
@@ -81,6 +172,7 @@ top is on the right
 stack: [8] -> pop 8 -> push 10, 3 -> [10, 3] -> pop 3
 ```
 
+<a id="q59"></a>
 ### Problem 1: Preorder traversal (easy)
 
 **Goal:** Return a list of node values in **root, left, right** order.
@@ -134,6 +226,10 @@ def preorder(root):
 
 **Variation:** Return the values in root, right, left order. Which two lines change?
 
+**Interview explanation:** "I visit the node before its children and push right
+before left because the stack processes the most recent item first."
+
+<a id="q60"></a>
 ### Problem 2: Maximum depth (easy)
 
 **Goal:** Return the maximum number of nodes on a root-to-leaf path.
@@ -187,6 +283,10 @@ def max_depth(root):
 
 **Variation:** Count the leaves using the same stack pattern. A leaf has neither child.
 
+**Interview explanation:** "Each stack entry carries its own depth, and I keep
+the largest depth seen rather than mixing state from different branches."
+
+<a id="q61"></a>
 ### Problem 3: Path sum (easy)
 
 **Goal:** Return `True` if a root-to-leaf path adds up to `target`. A path must end at a leaf.
@@ -239,6 +339,9 @@ def has_path_sum(root, target):
 
 **Variation:** Return the number of root-to-leaf paths whose sum equals the target.
 
+**Interview explanation:** "I carry each path's sum and only accept a match at a
+leaf, because the problem requires a complete root-to-leaf path."
+
 ## 4. Pattern: BFS with a queue
 
 **Breadth-first search (BFS)** explores one level at a time. A queue is **first in, first out**. Python's `collections.deque` supports efficient removal from the front with `popleft()`.
@@ -249,6 +352,7 @@ take 8, add its children: [3, 10]
 take 3, add its children: [10, 1, 6]
 ```
 
+<a id="q62"></a>
 ### Problem 4: Level-order traversal (medium)
 
 **Goal:** Return a separate list of values for each level, from top to bottom and left to right.
@@ -308,6 +412,10 @@ def level_order(root):
 
 **Variation:** Return only the rightmost value from each level.
 
+**Interview explanation:** "I freeze the queue size at each level's start so
+children added during processing belong to the next output group."
+
+<a id="q63"></a>
 ### Problem 5: Minimum depth (easy)
 
 **Goal:** Return the number of nodes on the shortest root-to-leaf path.
@@ -362,10 +470,14 @@ def min_depth(root):
 
 **Variation:** Return the value of the first leaf found at the minimum depth. Decide what to return for an empty tree.
 
+**Interview explanation:** "BFS visits depths in increasing order, so its first
+leaf gives the shortest root-to-leaf path."
+
 ## 5. Pattern: iterative inorder
 
 **Inorder** visits left subtree, node, then right subtree. For a BST with distinct values, this produces values in increasing order. For an ordinary binary tree, it does not necessarily produce sorted values.
 
+<a id="q64"></a>
 ### Problem 6: Inorder traversal (easy)
 
 **Goal:** Return all values in left, node, right order.
@@ -416,6 +528,10 @@ def inorder(root):
 
 **Variation:** Return values in descending order for a BST by visiting right, node, left.
 
+**Interview explanation:** "The stack remembers ancestors while I go left;
+after visiting an ancestor, I explore its right subtree."
+
+<a id="q65"></a>
 ### Problem 7: Kth smallest in a BST (medium)
 
 **Goal:** Given a BST with distinct values and a **one-based** integer `k`, return its kth smallest value. Return `None` when `k` is outside `1..n`.
@@ -471,6 +587,9 @@ def kth_smallest(root, k):
 
 **Variation:** Find the kth largest value without reversing an output list.
 
+**Interview explanation:** "A BST's inorder traversal is sorted, so I can stop
+at the kth visit without building and sorting a separate list."
+
 ## 6. Pattern: DFS with ancestor bounds
 
 Checking only a node's immediate children is not enough to validate a BST. Every node must also obey constraints inherited from its ancestors.
@@ -483,6 +602,7 @@ Checking only a node's immediate children is not enough to validate a BST. Every
        6    <- less than 10, but invalid: it is in 8's right subtree
 ```
 
+<a id="q66"></a>
 ### Problem 8: Validate a BST (medium)
 
 **Goal:** Return whether the entire tree is a valid BST with **no duplicate values**. An empty tree is valid.
@@ -537,6 +657,9 @@ def is_valid_bst(root):
 
 **Variation:** Explain how the rules and comparisons would change if duplicates were allowed only in right subtrees.
 
+**Interview explanation:** "I carry both ancestor limits because comparing
+only a node's immediate children misses deeper ordering violations."
+
 ## 7. Pattern: iterative postorder
 
 **Postorder** handles children before their parent. This matters when a parent's answer depends on the answers from its children. We can simulate the recursive call stack with `(node, visited)` markers:
@@ -547,6 +670,7 @@ def is_valid_bst(root):
 
 Store computed results in a dictionary keyed by node. The shared `TreeNode` class uses object identity for dictionary keys; nodes remain distinct even if values repeat.
 
+<a id="q67"></a>
 ### Problem 9: Diameter of a binary tree (medium)
 
 **Goal:** Return the number of **edges** in the longest path between any two nodes. The path does not have to pass through the root.
@@ -606,6 +730,10 @@ def diameter(root):
 
 **Variation:** Determine whether every node has left and right subtree heights differing by at most one.
 
+**Interview explanation:** "I compute child heights before their parent, then
+test the longest path through every node, not only the root."
+
+<a id="q68"></a>
 ### Problem 10: Binary tree maximum path sum (hard)
 
 **Goal:** Return the largest sum on a nonempty path between any two nodes. A path may start and end anywhere, but cannot branch into three directions. Return `None` for an empty tree.
@@ -665,10 +793,14 @@ def max_path_sum(root):
 
 **Variation:** Return the maximum sum of a path that must start at the root and end at a leaf. How does that change the handling of negative children?
 
+**Interview explanation:** "A completed path may use both children, but the
+gain sent upward can use only one; otherwise it would branch."
+
 ## 8. Pattern: parent map
 
 A tree node normally points down to its children, not up to its parent. Build a **parent map** when you need to travel upward. We will compare nodes by identity, not by their values, so duplicate values are safe.
 
+<a id="q69"></a>
 ### Problem 11: Lowest common ancestor (medium)
 
 **Goal:** Given a general binary tree and two node objects `p` and `q`, return their lowest common ancestor (LCA). A node can be its own ancestor. Return `None` if either target is missing or the tree is empty.
@@ -734,10 +866,14 @@ def lowest_common_ancestor(root, p, q):
 
 **Variation:** If the tree is guaranteed to be a BST and both nodes are present, use their values to walk from the root without building a parent map.
 
+**Interview explanation:** "I record parent links, mark one node's ancestors,
+and walk upward from the other until the paths meet."
+
 ## 9. Pattern: serialize and reconstruct with BFS
 
 **Serialization** converts a tree into data that can be stored or sent elsewhere. **Deserialization** reconstructs the tree from that data. Here, we use a list containing integer values and `None` markers for missing children.
 
+<a id="q70"></a>
 ### Problem 12: Serialize and deserialize a binary tree (hard)
 
 **Goal:** Write iterative functions that preserve both values and tree shape. This example assumes integer node values and a valid format produced by `serialize`.
@@ -813,6 +949,9 @@ def deserialize(values):
 </details>
 
 **Variation:** Design a compact format that removes trailing `None` markers. Explain how the decoder knows when omitted children are empty, and define how it rejects malformed input.
+
+**Interview explanation:** "Values alone don't identify a tree's shape, so my
+BFS encoding includes missing-child markers and consumes them in parent order."
 
 ## 10. Putting the patterns together
 
