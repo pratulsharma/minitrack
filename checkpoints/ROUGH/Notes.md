@@ -575,21 +575,52 @@ write path<span style="color: red;">****</span>
      }
 
     type RouteContext = { params: Promise<{id: string}> } // this means that params.is is not valid - {id} = await params is valid because params is async 
-    - lets finish the primer on ts 
-    
-    #### 13/12/2026
+  - lets finish the primer on ts 
+  - in js let title = "something"
+              title = 24 would work but in TS it won't work as the lint and ts compiler will give error 
 
-    - load balancers - check the healthy server, use round robin to send the traffic to different servers, for we can use layer 7 LB so that we can check the payload and based on that we can route the traffic.
-    - for this app since the amount of read is multiple xx larger than the write we will have separate LBs for read and write.
-    - For read we will also have cache. Now since we have multiple servers to serve the requests we should have a common cache so the source of truth for each server is same. 
-    - What all things we need to take care of when deciding to use the cache?
-     - how big the cache needs to be? --> how do we decide?
-     - how long the data should stay in the cache / TTL
-     - cache evication policy --> what data should go out when new data come in 
-     - can the cache be in the server or should be separate?
-     - Different types of caches -> write through -> when u write in the DB; you write in the case each time (advantage -> cache has the latest data/ never out of sync)
-     - Read through 
-       continue with this tomorrow
+          in TS -> let title:string = "something"
+                    title = 24 ->// error 
 
-    - BE coding: Lets try to finish the GET, PUT, PATCH, DELETE for today
-    - First lets write the functions for creating the task: In the SQL; adding a record we use INSERT into <dbname> (<attribute1>) (<attribute2>) values($1,$2), [att1,att2]
+  - how to we check typescript code ; npm run lint && npm run typecheck 
+  - npm run lint 
+  - npm run typecheck 
+  - where do we define the task:
+    - when we define a variable let title:string = "something"
+      - function argument - function(title:string){
+
+      } 
+      - function return --> async function(title:string): Promise<response>           
+
+  > subarrays with k different integers
+ - 
+
+#### 12/14/2026
+- Looks like I did not remember anything in react
+- Looks like I need more focus and build the project from scratch myself and learn on the go; review it naext day again
+- lets start with a simple todo list
+- Spec of the Frontend 
+  - The page need to have a background color of dark blue 
+  - Title: Your last Todo tracker 
+  - input form : button (add)
+  - filter - all, done, open 
+  - list of todos : done(toggle), edit, delete 
+
+  - adding the todo in the form will add the todo in the list below 
+  - clicking on done will create a strickthrough line 
+  - edit will be inline
+  - delete will delete the todo 
+  - the backend will be added later on 
+
+
+Steps# create next js app
+ - Lets plan the main page 
+  - Everything is centered --> flex distributes the items horizontally
+  - Lets do the logic first - 
+    1) h1 -> Your last Todo tracker, 
+    2) <label> <input value={todoTitle} placeholder="" onChange={()=>setTitle type=""} ---> 
+    3) const [todoTitle, setTodoTitle] = useState<string>("")
+    4) after adding the input I need to submit the new todo -> use button with type = submit; put everything inside a form with onSubmit 
+    5) create an onSubmit function -> this function should call the API to save it to the DB ; for now we will use an array
+    6) for the list we will use a map over the task array 
+    7) let do this much first 
