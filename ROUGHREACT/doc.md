@@ -4588,3 +4588,1706 @@ If it's truly expensive, wrap it: `useMemo(() => …, [items])`.
 
 Happy coding! 🚀:w
 :
+
+---
+
+<a id="interview-extension-roadmap"></a>
+## Interview extension: Steps 11-16
+
+**Everything above is preserved.** These appended lessons close the practical
+interview gaps without rewriting Steps 0-10. The earlier "What's next" list is
+an optional product/infrastructure backlog, not the numbering of this extension.
+
+Work in the **same learner app you used for Steps 0-10**. All paths below are
+relative to that app's root, not relative to this Markdown file. The examples
+use `app/` without `src/`, as in Step 0. If your scaffold uses `src/`, put these
+app files under `src/app/` instead.
+
+We add an isolated `/interview-lab` route; do not replace the Task Manager's
+home page, existing task model, actions, or storage. These lessons describe
+files for **you** to create progressively; reading this document does not
+change the running app.
+
+| Step | Observable interview skill | Approximate practice time |
+|---|---|---|
+| [11: searchable table](#step-11-interview-table) | Own minimal state; derive filtering, sorting, pagination | 90-120 min |
+| [12: async autocomplete](#step-12-interview-async) | Handle debounce, cancellation, stale results, errors and keyboard input | 2-3 hours |
+| [13: accessible modal](#step-13-interview-modal) | Manage focus, validation, Escape and native browser behavior | 90-120 min |
+| [14: tests](#step-14-interview-testing) | Test behavior, async races, and real keyboard interaction | 2-3 hours |
+| [15: measured performance](#step-15-interview-performance) | Profile before optimizing; distinguish memoization and deferral | 90-120 min |
+| [16: independent rebuild](#step-16-interview-rebuild) | Build without a template and defend decisions aloud | Several 45-60 min mocks |
+
+These are **React interview lessons inside a Next.js host**. React handles
+components/state/effects; Next.js supplies routes and a local HTTP fixture.
+No database or authentication is being taught by these mock endpoints. Real
+persistence, authorization, deployment, and infrastructure remain separate
+follow-on work from the earlier optional backlog.
+
+### Before starting: JavaScript and browser prerequisites
+
+Be able to explain `map`, `filter`, immutable array updates, destructuring,
+closures, promise rejection, `async`/`await`, and the difference between HTTP
+errors and network failures. `fetch` does not reject merely because the server
+returned 500: check `response.ok`.
+
+**Interview memory pattern:** "Define the contract, choose the state, derive
+the view, connect external systems, handle failure, test observable behavior."
+
+<a id="step-11-interview-table"></a>
+## Step 11 - Build a searchable, sortable, paginated table
+
+**Starting point:** Steps 0-10 work in your app.
+**Goal:** Build a table from a blank component rather than copy another task form.
+
+[Roadmap](#interview-extension-roadmap) |
+[Previous: Step 10](#step-10--server-actions-and-form-hooks) |
+[Next: Step 12](#step-12-interview-async)
+
+### Learning objectives and concepts
+
+- Separate **source data**, user-controlled state, and derived values.
+- Preserve stable row identity during sorting and filtering.
+- Reset pagination when the result set changes.
+- Use semantic table markup, associated labels, and disabled boundary controls.
+
+**What:** the user can search titles, sort by title, and page through 3, 5, or
+10 rows. **Why:** this combines several interview fundamentals in one small UI.
+**How:** keep only query, sort direction, page size, and requested page in state.
+The visible rows and counts are calculations, not a second source of truth.
+
+**Pattern to remember:** `source -> filter -> copy/sort -> slice -> render`.
+Do not store `filteredRows`, `totalPages`, or `visibleRows` in state.
+
+```mermaid
+flowchart LR
+    Data[Source rows] --> Filter[Filter by query]
+    Query[Query state] --> Filter
+    Filter --> Sort[Sort a copy]
+    Direction[Sort state] --> Sort
+    Sort --> Slice[Slice current page]
+    Page[Page and size state] --> Slice
+    Slice --> UI[Semantic table]
+```
+
+### Practice before the solution
+
+1. Write a type with ID, title, and completion fields.
+2. Derive search results during render and use IDs as keys.
+3. Sort without mutating the source array.
+4. Compute the final page boundary, including zero matches.
+5. Change the search while on page two: the next view must start at page one.
+
+<details>
+<summary>Hint 1: the calculation boundary</summary>
+
+Extract a pure helper so filtering/sorting/pagination can be tested without
+mounting React. Return an explicit page count and a valid page number.
+
+</details>
+<details>
+<summary>Hint 2: empty results</summary>
+
+Use one empty UI page even when there are zero rows. Disable both page controls
+and show "No tasks match"; don't display a negative page or "page 1 of 0".
+
+</details>
+<details>
+<summary>Solution: app/interview-lab/table-model.ts</summary>
+
+```ts
+export type LabTask = { id: string; title: string; done: boolean };
+export type Direction = "asc" | "desc";
+
+export const initialLabTasks: LabTask[] = [
+  { id: "l1", title: "Learn React state", done: false },
+  { id: "l2", title: "Practice effects", done: true },
+  { id: "l3", title: "Write component tests", done: false },
+  { id: "l4", title: "Build accessible forms", done: false },
+  { id: "l5", title: "Review TypeScript", done: true },
+  { id: "l6", title: "Profile a React list", done: false },
+  { id: "l7", title: "Explain derived state", done: true },
+];
+
+export function getTaskPage(
+  tasks: readonly LabTask[],
+  query: string,
+  direction: Direction,
+  page: number,
+  pageSize: number,
+) {
+  if (!Number.isInteger(page) || page < 1 ||
+      !Number.isInteger(pageSize) || pageSize < 1) {
+    throw new RangeError("Page and page size must be positive integers");
+  }
+  const needle = query.trim().toLowerCase();
+  const ordered = tasks
+    .filter((task) => task.title.toLowerCase().includes(needle))
+    .sort((a, b) => {
+      const byTitle = a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+      return direction === "asc" ? byTitle : -byTitle;
+    });
+  const pageCount = Math.max(1, Math.ceil(ordered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const start = (currentPage - 1) * pageSize;
+  return {
+    rows: ordered.slice(start, start + pageSize),
+    total: ordered.length,
+    currentPage,
+    pageCount,
+  };
+}
+```
+
+</details>
+<details>
+<summary>Solution: app/interview-lab/TaskTable.tsx</summary>
+
+```tsx
+"use client";
+
+import { useState } from "react";
+import { getTaskPage, initialLabTasks, type Direction } from "./table-model";
+
+export default function TaskTable() {
+  const [query, setQuery] = useState("");
+  const [direction, setDirection] = useState<Direction>("asc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(3);
+  const view = getTaskPage(initialLabTasks, query, direction, page, pageSize);
+
+  return (
+    <section aria-labelledby="table-heading">
+      <h2 id="table-heading">Task table</h2>
+      <label htmlFor="table-search">Filter task titles</label>
+      <input
+        id="table-search"
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setPage(1);
+        }}
+      />
+      <label htmlFor="page-size">Rows per page</label>
+      <select
+        id="page-size"
+        value={pageSize}
+        onChange={(event) => {
+          setPageSize(Number(event.target.value));
+          setPage(1);
+        }}
+      >
+        {[3, 5, 10].map((size) => <option key={size}>{size}</option>)}
+      </select>
+      <p role="status">{view.total} matching tasks</p>
+      <div style={{ overflowX: "auto" }}>
+        <table>
+          <caption>Interview practice tasks</caption>
+          <thead>
+            <tr>
+              <th scope="col" aria-sort={direction === "asc" ? "ascending" : "descending"}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDirection((old) => old === "asc" ? "desc" : "asc");
+                    setPage(1);
+                  }}
+                >
+                  Sort by title
+                </button>
+              </th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {view.rows.map((task) => (
+              <tr key={task.id}>
+                <td>{task.title}</td>
+                <td>{task.done ? "Done" : "Open"}</td>
+              </tr>
+            ))}
+            {view.total === 0 && (
+              <tr><td colSpan={2}>No tasks match.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <nav aria-label="Task pages">
+        <button
+          type="button"
+          disabled={view.currentPage === 1}
+          onClick={() => setPage(view.currentPage - 1)}
+        >Previous</button>
+        <span> Page {view.currentPage} of {view.pageCount} </span>
+        <button
+          type="button"
+          disabled={view.currentPage === view.pageCount}
+          onClick={() => setPage(view.currentPage + 1)}
+        >Next</button>
+      </nav>
+    </section>
+  );
+}
+```
+
+</details>
+
+Create `app/interview-lab/page.tsx` to mount the first exercise. This page
+imports a Client Component; the page itself need not have `"use client"`.
+
+```tsx
+import TaskTable from "./TaskTable";
+
+export default function InterviewLabPage() {
+  return <main><h1>React interview lab</h1><TaskTable /></main>;
+}
+```
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as Table component
+    participant M as Pure model
+    U->>C: Change filter on page two
+    C->>C: Update query and reset page to one
+    C->>M: Calculate filtered sorted page
+    M-->>C: Rows, total, valid page
+    C-->>U: Updated table and disabled boundary buttons
+```
+
+### Check it works, debug it, and explain it
+
+Run `npm run dev`, then open `/interview-lab`. Expect seven initial matches,
+three visible rows, Previous disabled, and Next enabled. Search `react`:
+expect two matches. Search a nonsense title: expect zero matches and both
+buttons disabled. Clear it, sort twice, and confirm source data is unchanged.
+Use Tab, Space/Enter, and the select without a mouse. At 320 CSS pixels and
+200% zoom, controls must remain reachable; only the table container may scroll.
+
+**Debug exercise:** replace `key={task.id}` with an index and add a local,
+uncontrolled note input to each row. Sort the table. Why do notes attach to
+the wrong tasks? **Answer:** index keys identify positions, not records.
+
+#### Interview questions
+
+1. **Why not keep filtered rows in state?**
+   **Interview-ready answer:** "They are determined by source rows and filter
+   state, so I calculate them rather than synchronize another copy."
+   **Example:** one query change immediately determines the displayed count.
+   **Senior follow-up:** discuss server pagination when the dataset is too
+   large to ship to the browser.
+2. **Does `.sort()` mutate state?**
+   **Interview-ready answer:** "It mutates the array it receives. Here,
+   `.filter()` already created a new array before sorting."
+   **Example:** sorting directly on a state array would break immutability.
+   **Senior follow-up:** deterministic tie-breakers matter for pagination.
+3. **Why reset page in an event handler?**
+   **Interview-ready answer:** "The filter change is the event causing the
+   reset; I don't need an effect and a second render to synchronize it."
+   **Example:** search from page three returns to page one.
+   **Senior follow-up:** clamp derived page bounds if data changes externally.
+4. **How do you make a table accessible?**
+   **Interview-ready answer:** "Use actual table semantics, column headers,
+   named controls, and a meaningful sort state."
+   **Example:** the sortable header exposes `aria-sort`.
+   **Senior follow-up:** keyboard testing and assistive-technology testing
+   complement, rather than replace, semantic markup.
+
+**Cost:** filtering is `O(n)`, sorting is `O(n log n)` worst case, and the
+filtered array uses `O(n)` memory. Only the current page is rendered. Don't add
+memoization before measuring.
+
+**Exit:** rebuild filtering without notes; explain empty-result behavior;
+verify no source mutation. **Suggested commit:** `learn: build interview task table`.
+
+<a id="step-12-interview-async"></a>
+## Step 12 - Async autocomplete without stale-result bugs
+
+**Starting point:** Step 11 runs. **Goal:** type a task title, see debounced
+suggestions, select with mouse or keyboard, and recover from a failed request.
+
+[Previous](#step-11-interview-table) | [Roadmap](#interview-extension-roadmap) |
+[Next](#step-13-interview-modal)
+
+### Learning objectives and concepts
+
+- **Debounce:** wait for a pause in typing before starting a request.
+- **AbortController:** request cancellation when work is no longer needed.
+- **Stale response:** an old request that resolves after a newer search.
+- **Runtime validation:** TypeScript types alone don't validate JSON.
+- **Combobox:** an input with associated selectable suggestions. Focus stays
+  on the input while `aria-activedescendant` names the active option.
+
+**Pattern to remember:** "Delay, cancel, validate, and commit only if current."
+Cancellation and stale-result guards are complementary: aborting does not
+guarantee every already-running async operation stops immediately.
+
+```mermaid
+flowchart LR
+    Input[Query changes] --> Cleanup[Clean up old timer and request]
+    Cleanup --> Wait[Wait 300 ms]
+    Wait --> Fetch[Fetch local API]
+    Fetch --> Validate[Validate status and JSON]
+    Validate --> Current{Still current?}
+    Current -->|yes| Show[Show results, empty state, or error]
+    Current -->|no| Ignore[Discard stale completion]
+```
+
+### Practice before the solution
+
+1. Sketch idle, waiting, loading, success/empty, error, and dismissed states.
+2. Add a timer and cancel it when the query changes.
+3. Abort the previous request and prevent its completion from changing the UI.
+4. Model errors as visible UI, not empty success results.
+5. Add ArrowUp/ArrowDown, Enter, Escape, labels, and a retry button.
+
+<details>
+<summary>Hint 1: associate state with the request</summary>
+
+Store the query and retry attempt with a result. Only show it when it matches
+the current input; this hides stale suggestions even before the next effect runs.
+
+</details>
+<details>
+<summary>Hint 2: preserve input focus</summary>
+
+Use listbox options with an active index while focus remains on the combobox.
+Prevent option mouse-down from moving focus before the click selects it.
+
+</details>
+
+The small API below is a **read-only, deterministic fixture**. It uses no real
+database, user data, or credentials. Query `error` deliberately returns 503.
+Production APIs also need authorization, resource limits, and observability.
+
+<details>
+<summary>Solution: app/api/interview-tasks/route.ts</summary>
+
+```ts
+import { initialLabTasks } from "../../interview-lab/table-model";
+
+export async function GET(request: Request) {
+  const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
+  if (query.length > 80) {
+    return Response.json({ error: "Query is too long" }, { status: 400 });
+  }
+  if (query.toLowerCase() === "error") {
+    return Response.json({ error: "Demo service unavailable" }, { status: 503 });
+  }
+  const tasks = initialLabTasks
+    .filter((task) => task.title.toLowerCase().includes(query.toLowerCase()))
+    .slice(0, 5);
+  return Response.json(tasks);
+}
+```
+
+</details>
+<details>
+<summary>Solution: app/interview-lab/search-api.ts</summary>
+
+```ts
+export type Suggestion = { id: string; title: string };
+
+function isSuggestion(value: unknown): value is Suggestion {
+  return typeof value === "object" && value !== null &&
+    "id" in value && typeof value.id === "string" &&
+    "title" in value && typeof value.title === "string";
+}
+
+export async function loadSuggestions(
+  query: string,
+  signal: AbortSignal,
+): Promise<Suggestion[]> {
+  const response = await fetch(
+    `/api/interview-tasks?q=${encodeURIComponent(query)}`,
+    { signal },
+  );
+  if (!response.ok) {
+    throw new Error(`Search failed (${response.status}). Please retry.`);
+  }
+  const data: unknown = await response.json();
+  if (!Array.isArray(data) || !data.every(isSuggestion)) {
+    throw new Error("Search returned an unexpected response.");
+  }
+  if (new Set(data.map((item) => item.id)).size !== data.length) {
+    throw new Error("Search returned duplicate task IDs.");
+  }
+  return data;
+}
+```
+
+</details>
+<details>
+<summary>Solution: app/interview-lab/AsyncTaskSearch.tsx</summary>
+
+```tsx
+"use client";
+
+import { useEffect, useId, useState } from "react";
+import { loadSuggestions, type Suggestion } from "./search-api";
+
+type SearchState =
+  | { term: string; attempt: number; status: "loading" }
+  | { term: string; attempt: number; status: "success"; items: Suggestion[] }
+  | { term: string; attempt: number; status: "error"; message: string };
+
+export default function AsyncTaskSearch() {
+  const baseId = useId();
+  const [query, setQuery] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<SearchState | null>(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [dismissed, setDismissed] = useState(false);
+  const [selected, setSelected] = useState("");
+  const term = query.trim();
+
+  useEffect(() => {
+    if (!term || dismissed) return;
+    const controller = new AbortController();
+    let current = true;
+    const timer = setTimeout(async () => {
+      setState({ term, attempt, status: "loading" });
+      try {
+        const items = await loadSuggestions(term, controller.signal);
+        if (current) setState({ term, attempt, status: "success", items });
+      } catch (error) {
+        if (!current) return;
+        setState({
+          term, attempt, status: "error",
+          message: error instanceof Error ? error.message : "Search failed.",
+        });
+      }
+    }, 300);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [term, attempt, dismissed]);
+
+  const view = state?.term === term && state.attempt === attempt ? state : null;
+  const items = view?.status === "success" && !dismissed ? view.items : [];
+  const expanded = items.length > 0;
+  const activeId = activeIndex >= 0 && activeIndex < items.length
+    ? `${baseId}-option-${activeIndex}` : undefined;
+  const message = !term || dismissed ? ""
+    : !view ? "Waiting for typing to pause..."
+    : view.status === "loading" ? "Searching..."
+    : view.status === "success" ? `${view.items.length} suggestions`
+    : "";
+
+  function choose(item: Suggestion) {
+    setQuery(item.title);
+    setSelected(item.title);
+    setDismissed(true);
+    setActiveIndex(-1);
+  }
+
+  return (
+    <section
+      aria-labelledby={`${baseId}-heading`}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setDismissed(true);
+          setActiveIndex(-1);
+        }
+      }}
+    >
+      <h2 id={`${baseId}-heading`}>Async task search</h2>
+      <label htmlFor={`${baseId}-input`}>Search tasks</label>
+      <input
+        id={`${baseId}-input`}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={expanded}
+        aria-controls={`${baseId}-list`}
+        aria-activedescendant={activeId}
+        aria-describedby={`${baseId}-status`}
+        autoComplete="off"
+        maxLength={80}
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setActiveIndex(-1);
+          setDismissed(false);
+          setSelected("");
+        }}
+        onFocus={() => setDismissed(false)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            setDismissed(true);
+            setActiveIndex(-1);
+          } else if (items.length && event.key === "ArrowDown") {
+            event.preventDefault();
+            setActiveIndex((old) => (old + 1) % items.length);
+          } else if (items.length && event.key === "ArrowUp") {
+            event.preventDefault();
+            setActiveIndex((old) => old <= 0 ? items.length - 1 : old - 1);
+          } else if (event.key === "Enter" && activeIndex >= 0 && items[activeIndex]) {
+            event.preventDefault();
+            choose(items[activeIndex]);
+          }
+        }}
+      />
+      <p id={`${baseId}-status`} role="status">{message}</p>
+      <ul id={`${baseId}-list`} role="listbox" aria-label="Task suggestions" hidden={!expanded}>
+        {items.map((item, index) => (
+          <li
+            id={`${baseId}-option-${index}`}
+            key={item.id}
+            role="option"
+            aria-selected={activeIndex === index}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => choose(item)}
+            style={{ background: activeIndex === index ? "#ddd" : undefined }}
+          >{item.title}</li>
+        ))}
+      </ul>
+      {!dismissed && view?.status === "success" && !view.items.length && <p>No tasks found.</p>}
+      {!dismissed && view?.status === "error" && (
+        <div>
+          <p role="alert">{view.message}</p>
+          <button type="button" onClick={() => {
+            setDismissed(false);
+            setAttempt((old) => old + 1);
+          }}>Retry search</button>
+        </div>
+      )}
+      <p role="status">{selected ? `Selected: ${selected}` : ""}</p>
+    </section>
+  );
+}
+```
+
+</details>
+
+Update `app/interview-lab/page.tsx` for this milestone:
+
+```tsx
+import TaskTable from "./TaskTable";
+import AsyncTaskSearch from "./AsyncTaskSearch";
+
+export default function InterviewLabPage() {
+  return (
+    <main>
+      <h1>React interview lab</h1>
+      <TaskTable />
+      <AsyncTaskSearch />
+    </main>
+  );
+}
+```
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as Search component
+    participant S as API
+    U->>C: Type react and pause
+    C->>S: Start request A after debounce
+    U->>C: Replace with typescript
+    C->>C: Hide old suggestions and clean up A
+    C->>S: Start request B after debounce
+    S-->>C: B returns
+    C-->>U: Current suggestions
+    S-->>C: A completes late if cancellation was ineffective
+    C->>C: Current guard discards A
+```
+
+### Check it works, debug it, and explain it
+
+Type `react`: expect two suggestions after the delay. ArrowDown selects an
+active option; Enter announces selection without moving focus out of the
+input. Escape closes suggestions. Click an option and verify it selects before
+blur. Type `zzzz`: expect an empty state, not an error. Type `error`: expect an
+alert and Retry search; retries intentionally fail until the query changes.
+Clearing the field must clear old errors/results immediately.
+
+Use DevTools network throttling to explore races; deterministic tests in
+Step 14 deliberately resolve requests in reverse order. A timer cleanup only
+prevents requests that haven't started. Request cleanup handles in-flight work.
+
+**Debug exercise:** remove the `current` guard while a mocked transport ignores
+abort. **Answer:** an old completion can overwrite newer state. Query-keyed
+display helps, but stale completion should not replace stored current results.
+
+#### Interview questions
+
+1. **Debounce versus cancellation?**
+   **Interview-ready answer:** "Debounce reduces request starts; cancellation
+   stops obsolete in-flight work where the transport supports it."
+   **Example:** rapid typing cancels timers before any fetch begins.
+   **Senior follow-up:** neither replaces server-side rate limits.
+2. **Why check `response.ok` and validate JSON?**
+   **Interview-ready answer:** "HTTP failures can still resolve fetch, and a
+   TypeScript annotation cannot verify untrusted runtime data."
+   **Example:** a 503 must render an error, not suggestions.
+   **Senior follow-up:** production API clients may use a shared schema library.
+3. **Why is the cleanup flag local to the effect?**
+   **Interview-ready answer:** "Each request generation owns a separate flag,
+   so its cleanup invalidates exactly that generation."
+   **Example:** A resolves after B but cannot commit.
+   **Senior follow-up:** include every reactive value used by the effect;
+   never suppress dependency warnings to control scheduling.
+4. **How is the combobox keyboard accessible?**
+   **Interview-ready answer:** "Focus stays in the input; arrow keys change the
+   active option, Enter selects, and Escape dismisses."
+   **Example:** `aria-activedescendant` references a mounted option ID.
+   **Senior follow-up:** native browser and screen-reader testing are still
+   required; ARIA attributes alone don't implement interaction.
+
+**Cost:** fixture search is `O(n)`; each UI response contains at most five
+suggestions. The client keeps one result set. Debouncing reduces calls, not
+the server's per-call work. Never memoize a fetch as a correctness mechanism.
+
+**Exit:** demonstrate success, empty, error/retry, clear, stale response, and
+keyboard selection. **Suggested commit:** `learn: handle async search safely`.
+
+<a id="step-13-interview-modal"></a>
+## Step 13 - Accessible modal, focus, refs, and validation
+
+**Time:** 90-120 minutes. **Starting point:** Steps 11-12 work.
+**Goal:** open a named modal, validate a title, and return focus when it closes.
+
+[Previous](#step-12-interview-async) | [Roadmap](#interview-extension-roadmap) |
+[Next](#step-14-interview-testing)
+
+### Learning objectives and concepts
+
+- **Ref:** a stable holder for an imperative browser handle, not render state.
+- **Modal dialog:** blocks background interaction until dismissed.
+- **Focus management:** intentionally choose where keyboard input goes.
+- **Validation:** explain an invalid value with visible, associated text.
+
+**What:** create a draft title in a dialog. **Why:** refs, forms, and keyboard
+behavior are often missing from state-only tutorials. **How:** use native
+`<dialog>.showModal()` rather than recreate focus trapping and inert background
+behavior in a styled `div`. Use React state for the title/error that render.
+
+The demo only shows the last accepted draft; it does **not** persist a task,
+call the server, or update the table. That keeps the focus contract independent
+of storage. A production form would also validate on the server.
+
+**Pattern to remember:** "Name it, focus it, validate it, close it, return focus."
+
+```mermaid
+flowchart TD
+    Open[Activate trigger] --> Native[showModal]
+    Native --> Focus[Focus title input]
+    Focus --> Edit[Edit controlled draft]
+    Edit --> Valid{Trimmed length at least three?}
+    Valid -->|no| Error[Show error and focus field]
+    Error --> Edit
+    Valid -->|yes| Save[Accept local draft]
+    Focus --> Cancel[Cancel or Escape]
+    Save --> Close[Close dialog]
+    Cancel --> Close
+    Close --> Return[Return focus to trigger]
+```
+
+### Practice before the solution
+
+1. Make a trigger, a dialog named by its heading, a labeled input, and Cancel.
+2. Keep the dialog node in a ref. Try `showModal()`, not the `open` attribute.
+3. Focus the input on open and the trigger on close, including Escape.
+4. Reject whitespace-only titles and keep the modal open on validation failure.
+5. Demonstrate Tab/Shift+Tab without reaching the background page.
+
+<details>
+<summary>Hint: one source of truth for open state</summary>
+
+This small example uses the dialog element's own open state. It doesn't also
+store a React `isOpen` flag that could get out of sync when Escape closes it.
+If a parent must control `isOpen`, explicitly synchronize the native element
+and handle its close event; pair any effect setup with cleanup.
+
+</details>
+<details>
+<summary>Solution: app/interview-lab/DraftDialog.tsx</summary>
+
+```tsx
+"use client";
+
+import { useId, useRef, useState } from "react";
+
+export default function DraftDialog() {
+  const id = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [title, setTitle] = useState("");
+  const [error, setError] = useState("");
+  const [acceptedTitle, setAcceptedTitle] = useState("");
+
+  function openDialog() {
+    setTitle("");
+    setError("");
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      inputRef.current?.focus();
+    }
+  }
+
+  return (
+    <section aria-labelledby={`${id}-section`}>
+      <h2 id={`${id}-section`}>Accessible draft dialog</h2>
+      <button ref={triggerRef} type="button" onClick={openDialog}>
+        Create draft
+      </button>
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={`${id}-heading`}
+        aria-describedby={`${id}-description`}
+        onClose={() => triggerRef.current?.focus()}
+      >
+        <h3 id={`${id}-heading`}>New task draft</h3>
+        <p id={`${id}-description`}>Save a local practice title, or cancel.</p>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            const trimmed = title.trim();
+            if (trimmed.length < 3) {
+              setError("Enter a title with at least 3 characters after trimming.");
+              inputRef.current?.focus();
+              return;
+            }
+            setAcceptedTitle(trimmed);
+            dialogRef.current?.close();
+          }}
+        >
+          <label htmlFor={`${id}-title`}>Draft title</label>
+          <input
+            ref={inputRef}
+            id={`${id}-title`}
+            value={title}
+            maxLength={80}
+            required
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${id}-error` : undefined}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              setError("");
+            }}
+          />
+          {error && <p id={`${id}-error`} role="alert">{error}</p>}
+          <button type="submit">Save draft</button>
+          <button type="button" onClick={() => dialogRef.current?.close()}>
+            Cancel
+          </button>
+        </form>
+      </dialog>
+      <p role="status">{acceptedTitle ? `Last draft: ${acceptedTitle}` : "No draft saved."}</p>
+    </section>
+  );
+}
+```
+
+</details>
+
+`noValidate` deliberately uses our custom validation message instead of native
+browser bubbles; `required` still communicates that the input is required.
+`aria-invalid` and `aria-describedby` associate the visible error with the field.
+The custom length requirement applies **after trimming**; `maxLength` caps
+input length. A ref change does not cause a render; changing `title` does.
+
+**Browser support assumption:** a modern browser with native `HTMLDialogElement`
+support. This lesson does not supply a legacy-browser fallback. Do not mix
+`open={...}` with `showModal()`; a non-modal open dialog is a different state.
+The native element handles modal focus containment, background inertness, and
+Escape. No document-level key listener or custom focus trap is needed here.
+Unmounting removes this native dialog with its component; if you add external
+listeners or scroll locks later, those resources need explicit cleanup.
+
+Update the practice page:
+
+```tsx
+import TaskTable from "./TaskTable";
+import AsyncTaskSearch from "./AsyncTaskSearch";
+import DraftDialog from "./DraftDialog";
+
+export default function InterviewLabPage() {
+  return (
+    <main>
+      <h1>React interview lab</h1>
+      <TaskTable />
+      <AsyncTaskSearch />
+      <DraftDialog />
+    </main>
+  );
+}
+```
+
+```mermaid
+sequenceDiagram
+    participant U as Keyboard user
+    participant R as React component
+    participant D as Native dialog
+    U->>R: Activate Create draft
+    R->>D: showModal and focus input
+    D-->>U: Named modal, background inert
+    U->>R: Submit invalid title
+    R-->>U: Associated error, input focused
+    U->>D: Press Escape
+    D->>R: close event
+    R-->>U: Trigger regains focus
+```
+
+### Check it works, debug it, and explain it
+
+With `npm run dev`, use only the keyboard at `/interview-lab`: Tab to Create
+draft, press Enter, type two spaces, and submit. Expect an error and input
+focus. Enter a valid title and submit: expect a closed dialog, confirmation,
+and trigger focus. Reopen, Cancel, and reopen/Escape: both restore focus.
+While open, cycle Tab and Shift+Tab; background controls must not receive focus.
+Verify the dialog's accessible name in browser accessibility tools; test with
+your supported screen reader before treating the accessibility review as complete.
+
+**Debug exercise:** replace `<button type="button">Cancel</button>` with a
+button without `type`. **Answer:** inside a form it submits by default; cancel
+can unexpectedly run validation or save. Also try `show()` instead of
+`showModal()` and identify the missing modal behavior.
+
+#### Interview questions
+
+1. **Why a ref instead of state for the DOM node?**
+   **Interview-ready answer:** "The node is an imperative handle; it doesn't
+   represent UI data. A ref persists between renders without triggering one."
+   **Example:** `inputRef.current?.focus()` directs keyboard input.
+   **Senior follow-up:** don't use refs to hide data that should update the UI.
+2. **Why not make a modal from a fixed-position div?**
+   **Interview-ready answer:** "Visual position doesn't implement dialog
+   semantics, background inertness, or keyboard focus management."
+   **Example:** `showModal()` supplies those browser behaviors.
+   **Senior follow-up:** complex products can use a well-tested accessible
+   dialog library; still verify naming and focus behavior.
+3. **Is client-side validation enough?**
+   **Interview-ready answer:** "It improves feedback but is not a trusted
+   boundary. A real write must validate and authorize on the server too."
+   **Example:** this local draft is not a server task creation endpoint.
+   **Senior follow-up:** return useful field errors without revealing internals.
+4. **Do I need an effect to open the dialog?**
+   **Interview-ready answer:** "Not for this user event; the handler can call
+   the native API directly. An externally controlled open prop needs explicit
+   synchronization."
+   **Example:** Escape is handled by the browser and the close event.
+   **Senior follow-up:** don't maintain two conflicting open-state owners.
+
+**Cost:** constant-size component state and DOM. Validation is `O(L)` to trim
+a title of length L; focus correctness matters more than micro-optimization.
+**Exit:** test open, invalid submit, valid submit, Cancel, Escape, Tab loop,
+and focus return. **Suggested commit:** `learn: build a keyboard accessible dialog`.
+
+<a id="step-14-interview-testing"></a>
+## Step 14 - Test behavior, async ordering, and browser interaction
+
+**Time:** 2-3 hours. **Starting point:** Steps 11-13.
+**Goal:** prove UI behavior rather than assert internal state variables.
+
+[Previous](#step-13-interview-modal) | [Roadmap](#interview-extension-roadmap) |
+[Next](#step-15-interview-performance)
+
+### Learning objectives and concepts
+
+- **Unit test:** verify a pure calculation, such as pagination.
+- **Component/integration test:** render a component, interact with controls,
+  and observe the DOM across state and network boundaries.
+- **Browser/E2E check:** verify real platform behavior, such as dialog focus.
+- **Deterministic race:** control response ordering instead of hoping a slow
+  network reproduces a bug.
+
+**What:** test our table and async search with Vitest and Testing Library.
+**Why:** implementation details can change while user-visible behavior stays
+the same. **How:** query named controls by role, use user-like interactions,
+and control time/responses only where timing is part of the requirement.
+
+**Pattern to remember:** "Arrange the boundary, act like a user, assert the result."
+
+```mermaid
+flowchart TD
+    Pure[Pure pagination helper] --> Unit[Fast unit tests]
+    Component[Input, state, fetch and DOM] --> Integration[Component integration tests]
+    Native[Real browser focus and dialog] --> Browser[Browser checks]
+    Unit --> Confidence[Complementary confidence]
+    Integration --> Confidence
+    Browser --> Confidence
+```
+
+### 1. Attempt a test before installing the solution
+
+Write down three failures worth catching: page bounds after filtering, a 503
+treated as success, and request A overwriting request B. Predict which layer
+can prove each. Try writing one test name and its observable assertion first.
+
+<details>
+<summary>Hint: an API mock must not erase the bug</summary>
+
+A race test should deliberately ignore abort and resolve B before A. Otherwise
+a transport mock that always cancels A can hide a missing stale-response guard.
+Use fake timers for the debounce, not arbitrary sleep durations.
+
+</details>
+
+### 2. Add the test runner in your learner app
+
+These are **opt-in learner changes**, not changes made to your app by this
+document. Run inside your app, using Node.js 24.15+ for this recipe. The major
+versions below intentionally use Vitest 4 and jsdom 27 rather than silently
+following a future major release's runtime requirements.
+
+```bash
+node --version
+npm install -D vitest@4 @vitejs/plugin-react@5 jsdom@27 \
+  @testing-library/react@16 @testing-library/dom@10 \
+  @testing-library/user-event@14 @testing-library/jest-dom@6
+```
+
+Create `vitest.config.mts`:
+
+```ts
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: "jsdom",
+    setupFiles: ["./vitest.setup.ts"],
+    include: ["app/interview-lab/**/*.test.{ts,tsx}"],
+  },
+});
+```
+
+Create `vitest.setup.ts`:
+
+```ts
+import "@testing-library/jest-dom/vitest";
+```
+
+Use explicit relative imports in this exercise; no additional path-alias
+plugin is needed. Keep existing scripts in `package.json`; **add** only this
+entry inside its existing `scripts` object:
+
+```json
+"test:interview": "vitest run"
+```
+
+This is a JSON property fragment, not a replacement for the manifest.
+
+### 3. Add complete tests
+
+<details>
+<summary>Solution: app/interview-lab/interview.test.tsx</summary>
+
+```tsx
+import { StrictMode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { getTaskPage, initialLabTasks } from "./table-model";
+import { loadSuggestions } from "./search-api";
+import TaskTable from "./TaskTable";
+import AsyncTaskSearch from "./AsyncTaskSearch";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function response(items: unknown) {
+  return new Response(JSON.stringify(items), {
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+async function passDebounce() {
+  await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+}
+
+describe("table contract", () => {
+  it("sorts without mutating source rows and clamps a large page", () => {
+    const original = initialLabTasks.map((task) => task.id);
+    const view = getTaskPage(initialLabTasks, "", "asc", 99, 3);
+    expect(view.currentPage).toBe(3);
+    expect(view.rows).toHaveLength(1);
+    expect(initialLabTasks.map((task) => task.id)).toEqual(original);
+    const descending = getTaskPage(initialLabTasks, "", "desc", 1, 10);
+    expect(descending.rows.map((task) => task.title)).toEqual(
+      getTaskPage(initialLabTasks, "", "asc", 1, 10).rows
+        .map((task) => task.title).reverse(),
+    );
+  });
+
+  it("defines empty results and rejects invalid pagination inputs", () => {
+    const view = getTaskPage([], "missing", "asc", 1, 3);
+    expect(view).toMatchObject({ rows: [], total: 0, currentPage: 1, pageCount: 1 });
+    expect(() => getTaskPage([], "", "asc", 1, 0)).toThrow(RangeError);
+    expect(() => getTaskPage([], "", "asc", 0.5, 3)).toThrow(RangeError);
+  });
+
+  it("filters case-insensitively and resets a later page", async () => {
+    const user = userEvent.setup();
+    render(<TaskTable />);
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Filter task titles"), " REACT");
+    expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
+    expect(screen.getByText("2 matching tasks")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    await user.clear(screen.getByLabelText("Filter task titles"));
+    await user.type(screen.getByLabelText("Filter task titles"), "zzzz");
+    expect(screen.getByText("No tasks match.")).toBeInTheDocument();
+  });
+});
+
+describe("HTTP boundary", () => {
+  it("encodes the query and validates a successful response", async () => {
+    const transport = vi.fn().mockResolvedValue(response([{ id: "1", title: "React" }]));
+    vi.stubGlobal("fetch", transport);
+    const signal = new AbortController().signal;
+    expect(await loadSuggestions("react & types", signal)).toEqual([{ id: "1", title: "React" }]);
+    expect(transport).toHaveBeenCalledWith(
+      "/api/interview-tasks?q=react%20%26%20types", { signal },
+    );
+  });
+
+  it("turns an HTTP failure into an explicit error", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("down", { status: 503 })));
+    await expect(loadSuggestions("react", new AbortController().signal)).rejects.toThrow("503");
+  });
+
+  it("rejects malformed or duplicate-ID payloads", async () => {
+    const transport = vi.fn()
+      .mockResolvedValueOnce(response([{ id: 1, title: "bad" }]))
+      .mockResolvedValueOnce(response([{ id: "1", title: "a" }, { id: "1", title: "b" }]));
+    vi.stubGlobal("fetch", transport);
+    await expect(loadSuggestions("a", new AbortController().signal)).rejects.toThrow("unexpected");
+    await expect(loadSuggestions("b", new AbortController().signal)).rejects.toThrow("duplicate");
+  });
+});
+
+describe("async search behavior", () => {
+  it("debounces rapid changes, supports selection, and clears old results", async () => {
+    vi.useFakeTimers();
+    const transport = vi.fn().mockResolvedValue(response([{ id: "1", title: "Learn React" }]));
+    vi.stubGlobal("fetch", transport);
+    render(<AsyncTaskSearch />);
+    const input = screen.getByRole("combobox", { name: "Search tasks" });
+    fireEvent.change(input, { target: { value: "r" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(299); });
+    expect(transport).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "react" } });
+    await passDebounce();
+    expect(transport).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(screen.getByRole("option", { name: "Learn React" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByText("Selected: Learn React")).toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    fireEvent.change(input, { target: { value: "" } });
+    expect(screen.queryByText("Selected: Learn React")).not.toBeInTheDocument();
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  });
+
+  it("keeps B even if aborted A resolves after B", async () => {
+    vi.useFakeTimers();
+    const a = deferred<Response>();
+    const b = deferred<Response>();
+    const transport = vi.fn().mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+    vi.stubGlobal("fetch", transport);
+    render(<StrictMode><AsyncTaskSearch /></StrictMode>);
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "alpha" } });
+    await passDebounce();
+    const options = transport.mock.calls[0][1] as RequestInit;
+    fireEvent.change(input, { target: { value: "beta" } });
+    expect(options.signal?.aborted).toBe(true);
+    await passDebounce();
+    await act(async () => { b.resolve(response([{ id: "b", title: "Beta" }])); });
+    expect(screen.getByRole("option", { name: "Beta" })).toBeInTheDocument();
+    await act(async () => { a.resolve(response([{ id: "a", title: "Alpha" }])); });
+    expect(screen.getByRole("option", { name: "Beta" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Alpha" })).not.toBeInTheDocument();
+  });
+
+  it("shows loading, handles an HTTP failure, and retries", async () => {
+    vi.useFakeTimers();
+    const pending = deferred<Response>();
+    const transport = vi.fn().mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(response([]));
+    vi.stubGlobal("fetch", transport);
+    render(<AsyncTaskSearch />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "react" } });
+    await passDebounce();
+    expect(screen.getByText("Searching...")).toBeInTheDocument();
+    await act(async () => { pending.resolve(new Response("down", { status: 503 })); });
+    expect(screen.getByRole("alert")).toHaveTextContent("503");
+    fireEvent.click(screen.getByRole("button", { name: "Retry search" }));
+    await passDebounce();
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("No tasks found.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("surfaces an actual rejected fetch rather than a success-shaped empty list", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network offline")));
+    render(<AsyncTaskSearch />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "react" } });
+    await passDebounce();
+    expect(screen.getByRole("alert")).toHaveTextContent("Network offline");
+    expect(screen.queryByText("No tasks found.")).not.toBeInTheDocument();
+  });
+
+  it("cancels the timer on unmount and aborts in-flight work", async () => {
+    vi.useFakeTimers();
+    const pending = deferred<Response>();
+    const transport = vi.fn().mockReturnValue(pending.promise);
+    vi.stubGlobal("fetch", transport);
+    const first = render(<AsyncTaskSearch />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "one" } });
+    first.unmount();
+    await passDebounce();
+    expect(transport).not.toHaveBeenCalled();
+    const second = render(<AsyncTaskSearch />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "two" } });
+    await passDebounce();
+    const options = transport.mock.calls[0][1] as RequestInit;
+    second.unmount();
+    expect(options.signal?.aborted).toBe(true);
+    await act(async () => { pending.resolve(response([{ id: "2", title: "Two" }])); });
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+});
+```
+
+</details>
+
+Run the focused checks from your app root:
+
+```bash
+npm run test:interview
+npx tsc --noEmit
+```
+
+Expect 11 passing tests. Fake timers isolate the 300 ms policy. `fireEvent`
+is used deliberately in those timing-sensitive tests; the table uses
+`userEvent` for realistic typing/click sequences. Restore globals, timers, and
+mounted trees between tests. Don't assert exact render counts: development
+Strict Mode and future optimizations can change them without breaking behavior.
+
+### 4. Verify native browser behavior separately
+
+jsdom isn't a full browser. These tests do **not** prove focus trapping,
+background inertness, dialog Escape, actual network routing, App Router
+navigation, or async Server Component behavior.
+
+Run `npm run dev` and use this acceptance checklist on `/interview-lab`.
+Automate it with Playwright/Cypress in a project that already has an E2E setup;
+do not stub `showModal()` and then claim browser focus behavior was verified.
+
+- [ ] Table: change sort/size, move pages, filter to zero results and clear.
+- [ ] Search: type `react`, ArrowDown, Enter; then Escape on another search.
+- [ ] Search: click a result without blur losing selection; Tab away closes it.
+- [ ] Search: type `error`, Tab to Retry search and activate it; UI stays usable.
+- [ ] Dialog: initial focus, visible validation, save, Cancel, Escape, focus return.
+- [ ] Dialog: Tab and Shift+Tab cannot reach background controls while modal.
+- [ ] Narrow viewport/zoom: controls and error messages remain reachable.
+
+```mermaid
+sequenceDiagram
+    participant T as Test
+    participant C as Component
+    participant A as Mock API
+    T->>C: Change query to A, advance debounce
+    C->>A: Request A
+    T->>C: Change query to B, advance debounce
+    C->>A: Request B
+    T->>A: Resolve B first
+    A-->>C: B suggestions
+    T->>C: Assert B visible
+    T->>A: Resolve A despite abort
+    A-->>C: Obsolete A suggestions
+    T->>C: Assert B remains visible and A absent
+```
+
+### Debugging exercise and interview questions
+
+**Exercise:** remove `if (current)` before the success update in Step 12,
+then run the race test. Expect a failure because A replaces stored B data.
+Restore the guard; the same test should pass. That red/green cycle proves
+the assertion catches the intended regression rather than merely mounting UI.
+
+1. **What should a React test assert?**
+   **Interview-ready answer:** "Observable behavior: accessible controls,
+   visible results, and error recovery, not a hook's private variables."
+   **Example:** type a query and check the matching count.
+   **Senior follow-up:** pure helpers deserve focused unit tests too.
+2. **How do you test a race reliably?**
+   **Interview-ready answer:** "Control promises and resolve them in the wrong
+   order, then assert only the current result remains."
+   **Example:** deliberately resolve B before A despite an abort signal.
+   **Senior follow-up:** test unmount cleanup and rejected fetch separately.
+3. **Why not just use snapshots?**
+   **Interview-ready answer:** "A markup snapshot doesn't prove typing,
+   cancellation, keyboard behavior, or recovery. I test those interactions."
+   **Example:** unchanged loading markup can hide a stale-result bug.
+   **Senior follow-up:** snapshots can help with stable serialized output,
+   but should not replace behavioral assertions.
+4. **Which checks need a real browser?**
+   **Interview-ready answer:** "Platform behavior and end-to-end integration,
+   including native focus, actual routes, and navigation."
+   **Example:** a jsdom dialog stub cannot prove background inertness.
+   **Senior follow-up:** use unit/component tests for speed and a smaller
+   high-value browser suite for integration confidence.
+
+**Cost:** tests are small and deterministic; browser tests are slower and have
+more integration dependencies. Prefer a few meaningful user journeys over
+duplicated snapshots or exhaustive combinations of implementation details.
+**Exit:** run all 11 tests, demonstrate the failing race regression, and complete
+the browser checklist. **Suggested commit:** `test: cover interview lab behavior`.
+
+**Sources:** [Next.js and Vitest](https://nextjs.org/docs/app/guides/testing/vitest),
+[Testing Library guiding principles](https://testing-library.com/docs/guiding-principles),
+[MDN dialog](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog).
+
+## Step 15 - Keep search responsive and measure before optimizing
+
+<a id="step-15-interview-performance"></a>
+
+**Time:** 60-75 minutes
+**Starting point:** Steps 11-14 introduced a searchable, paginated table, async search, a native dialog, and tests.
+**Goal:** Build one isolated performance lab that keeps typing responsive while rendering a bounded result list, and explain what was and was not optimized.
+
+[Previous: Step 14](#step-14-interview-testing) | [Roadmap](#interview-extension-roadmap) | [Next: Step 16](#step-16-interview-rebuild)
+
+### WHAT / WHY / HOW
+
+- **What:** A client component filters a stable 5,000-row in-memory dataset. The input stays urgent while a deferred query drives the expensive result view. Only the first 50 matches become rows in the DOM.
+- **Why:** Search illustrates scheduling, memoization boundaries, measurement, and the difference between computational work and rendered work. Optimization should target an observed bottleneck rather than add hooks everywhere.
+- **How:** Keep the input state in the parent, derive a deferred primitive string, and pass only that string to a memoized child. The child memoizes its pure filter calculation and bounds the rendered rows.
+
+### Learning objectives
+
+- Explain how `useDeferredValue` prioritizes an urgent input update without acting as a timer or request debounce.
+- Use `memo` with stable props and explain its default `Object.is` comparisons and limits.
+- Separate filtering cost, rendered output size, and DOM size.
+- Compare a measured baseline with an optimized variant without inventing performance numbers.
+
+### 1. Understand the work and its boundary
+
+```mermaid
+flowchart TD
+  A["User types"] --> B["Urgent input state updates"]
+  B --> C["Input stays responsive"]
+  B --> D["Deferred query may lag"]
+  D --> E["Memoized result boundary"]
+  E --> F["Scan stable 5,000-row dataset"]
+  F --> G["Keep match count; render at most 50 rows"]
+```
+
+`useDeferredValue` lets React prioritize the input's update and attempt the result view with a later value. It does **not** create a fixed delay, debounce typing, cancel network requests, or move JavaScript to a worker. React can interrupt rendering work between units; one synchronous `filter` call still occupies the JavaScript thread until it returns. If profiling shows that scan itself blocks the main thread, consider a worker, server-side search, indexing, or a more efficient data structure based on real requirements.
+
+`memo` compares each prop by `Object.is` by default. A string deferred query is a useful prop because equal strings compare equal. A fresh object or inline function passed on every parent render changes identity and defeats the default prop bailout. That does not make such functions universally useless: callbacks have other roles, context/state updates still render consumers, and React Compiler may automatically memoize eligible code. `memo` is a performance optimization, never a correctness guarantee.
+
+### 2. Practice before viewing the solution
+
+Before expanding the code, sketch the state flow and implement `app/interview-lab/PerformanceLab.tsx` yourself. It should filter 5,000 stable rows, keep the input on urgent state, defer the result query, and render no more than 50 matches. State what work is bounded and what is not.
+
+<details>
+<summary>Hints</summary>
+
+- Keep the data array at module scope so it does not get recreated on every render.
+- Separate the input-owning component from a memoized result child. Pass a primitive query string across that boundary.
+- Put the pure filtering calculation in `useMemo` with the normalized query as its dependency.
+- Compute the exact match count from the full scan, then slice the matches before mapping them to elements.
+- The result child should use a section and heading, not another `main` landmark or page-level `h1`.
+
+</details>
+
+### 3. Implement the performance lab
+
+Create `app/interview-lab/PerformanceLab.tsx`.
+
+<details>
+<summary>Solution: app/interview-lab/PerformanceLab.tsx</summary>
+
+```tsx
+'use client';
+
+import { memo, useDeferredValue, useMemo, useState } from 'react';
+
+type Row = {
+  id: number;
+  name: string;
+  team: string;
+};
+
+const ROWS: Row[] = Array.from({ length: 5_000 }, (_, index) => ({
+  id: index + 1,
+  name: `Member ${String(index + 1).padStart(4, '0')}`,
+  team: `Team ${String.fromCharCode(65 + (index % 26))}`,
+}));
+
+const MAX_VISIBLE_ROWS = 50;
+
+const SearchResults = memo(function SearchResults({
+  query,
+}: {
+  query: string;
+}) {
+  const normalizedQuery = query.trim().toLowerCase();
+  const matches = useMemo(() => {
+    if (!normalizedQuery) return ROWS;
+
+    return ROWS.filter((row) =>
+      `${row.name} ${row.team}`.toLowerCase().includes(normalizedQuery),
+    );
+  }, [normalizedQuery]);
+
+  const visibleRows = matches.slice(0, MAX_VISIBLE_ROWS);
+
+  return (
+    <section aria-label="Search results">
+      <h3>Results</h3>
+      <p>
+        {matches.length} matches; showing {visibleRows.length} (maximum 50).
+      </p>
+      <ul>
+        {visibleRows.map((row) => (
+          <li key={row.id}>
+            {row.name} - {row.team}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+});
+
+export default function PerformanceLab() {
+  const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
+  const resultsAreStale = query !== deferredQuery;
+
+  return (
+    <section aria-labelledby="performance-lab-title">
+      <h2 id="performance-lab-title">Performance lab</h2>
+      <label htmlFor="performance-search">Search members</label>
+      <input
+        id="performance-search"
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {resultsAreStale && <p aria-live="polite">Updating results...</p>}
+      <SearchResults query={deferredQuery} />
+    </section>
+  );
+}
+```
+
+</details>
+
+The module-level `ROWS` array has stable identity and is generated once when this module loads. The child owns its calculation and receives only a primitive query: when the parent handles an urgent keystroke but the deferred query is unchanged, the memo boundary can skip the child render. When the deferred query changes, `useMemo` recalculates the filter. Search scans the entire dataset to report an exact total; slicing limits visible elements, not the scan.
+
+`'use client'` marks a client module boundary in the React Server Components model used by Next.js; ordinary client-only React apps do not need it.
+
+### 4. Trace an update
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant P as PerformanceLab
+  participant R as SearchResults
+  participant D as Stable data
+  U->>P: Type a character
+  P->>P: Update urgent query state
+  P-->>U: Render the controlled input
+  P->>R: Pass deferred query (possibly unchanged)
+  alt Deferred query is unchanged
+    R-->>P: memo may reuse prior result subtree
+  else Deferred query advances
+    R->>D: useMemo filters all 5,000 rows
+    D-->>R: Return matching rows
+    R->>R: Slice to at most 50 visible rows
+  end
+```
+
+The UI may briefly show results for the prior query; the status text communicates that state. `useDeferredValue` is not a substitute for the async search cancellation, race handling, and request policy from Step 12.
+
+### 5. Measure a fair baseline
+
+Use the React DevTools Profiler to record a repeatable interaction in the same browser, build mode, and dataset. Compare the baseline against this version, including input responsiveness and result rendering. If the React Profiler tab is unavailable, state that limitation and use another documented measurement method; do not fabricate timings or claim a fixed speedup. Development Strict Mode may repeat render work, so compare like with like.
+
+For a baseline, remove `useDeferredValue` and pass `query` directly; remove `memo` from `SearchResults`. Keep the same data, filter, visible-row limit, browser, and typing scenario. First determine whether the lag is in the urgent input path, the filter calculation, component rendering, or DOM commit. Record observations, not a universal threshold.
+
+This example intentionally bounds the DOM but still does an O(n) scan. If 50 rows are not sufficient for the product, use measured evidence to choose pagination, virtualization, server search, a worker, or indexing. Virtualization reduces mounted rows but does not automatically make filtering cheap.
+
+### Debugging exercise
+
+1. Pass `{ query: deferredQuery }` as an inline object prop to the memoized child. Predict whether the default prop comparison can bail out. **Answer:** No; each render creates a different object identity, so `Object.is` sees a changed prop.
+2. Render `matches.map(...)` instead of `visibleRows.map(...)`. What changed? **Answer:** The full matching set is now rendered and mounted; the full scan was already occurring, so this increases rendered elements/DOM work, not the scan's asymptotic complexity.
+3. Expect `useDeferredValue` to enforce a 300 ms delay. Why is that incorrect? **Answer:** It has no fixed delay; it lets React schedule a lower-priority render and can still update immediately when scheduling permits.
+
+### Tricky interview questions and answers
+
+#### Q1. What does `useDeferredValue` guarantee for a search input?
+
+**Interview-ready answer:** It lets a part of the UI lag behind a more urgent value so React can prioritize responsiveness. It does not guarantee a delay, debounce input, or suppress network requests. I would keep the controlled input on the immediate state and defer only the expensive view's value.
+
+**Example:** The input updates from `query`, while a result component receives `useDeferredValue(query)`.
+
+**Senior follow-up:** If one synchronous calculation is itself the bottleneck, deferring its render may not be enough: profile it, then consider chunking, a worker, server-side search, or an algorithm change.
+
+#### Q2. How does `memo` decide whether to reuse a component?
+
+**Interview-ready answer:** By default it compares each previous and next prop with `Object.is`. Equal props can let React skip a parent-triggered render, but this is an optimization, not a guarantee. A component still renders for its own state or consumed context changes, and newly allocated object/function props usually break the default prop bailout.
+
+**Example:** The stable deferred query string compares equal while the urgent input changes.
+
+**Senior follow-up:** A custom comparator must preserve both output and behavior; ignoring a changed callback can retain a stale closure. I would prefer a simple boundary and profile before custom equality logic.
+
+#### Q3. Did limiting the results to 50 make search O(50)?
+
+**Interview-ready answer:** No. This example scans all n rows to compute the exact match count, then slices the matches. Filtering is O(n) times the cost of checking each string; materializing matches can use O(m) additional space. Rendering is bounded to at most 50 list items.
+
+**Example:** A query matching all 5,000 rows still tests all 5,000 but mounts only 50.
+
+**Senior follow-up:** If count accuracy is not required, early stopping can reduce work for some queries, but changes the semantics. Large datasets may need server-side pagination or a measured index.
+
+#### Q4. Should I manually add `memo`, `useMemo`, and `useCallback` everywhere?
+
+**Interview-ready answer:** No. I start with correct, simple code and profile a representative interaction. Memoization helps only when work is meaningfully repeated with equivalent inputs and the comparison/cache cost is worthwhile. React Compiler can automatically memoize eligible code when configured, but it does not change the need to reason about data flow and performance.
+
+**Example:** `SearchResults` is an explicit boundary because urgent parent state changes while its deferred query may remain the same.
+
+**Senior follow-up:** Re-check compiler support and project configuration; avoid assuming the compiler is enabled or that a bailout will fix synchronous work or excessive DOM.
+
+### Complexity and costs
+
+- Filtering: O(n * c), where n is 5,000 rows and c is the string comparison cost; exact match count requires the complete scan.
+- Temporary match list: O(m), where m is the number of matches; visible output is capped at O(min(m, 50)) rows.
+- Memo cache: retains the last calculated result for its dependencies; it is an optimization, not durable state.
+- Scheduling adds no worker and no request policy. DOM bounds help rendering, layout, and accessibility navigation, but do not change scan complexity.
+
+### Exit checklist
+
+- [ ] Can explain urgent state versus deferred rendering without describing a timer.
+- [ ] Can distinguish full scan cost from bounded DOM output.
+- [ ] Can identify how object/function prop identity affects default memoization.
+- [ ] Measured the same interaction in baseline and optimized variants, or recorded why measurement was unavailable.
+- [ ] Confirmed this step adds `PerformanceLab.tsx` and the final page wiring.
+
+**Suggested commit:** `docs: add React performance interview lab`
+
+**Sources:** [useDeferredValue](https://react.dev/reference/react/useDeferredValue), [memo](https://react.dev/reference/react/memo), [useMemo](https://react.dev/reference/react/useMemo), [React Profiler](https://react.dev/reference/react/Profiler), [React Compiler](https://react.dev/learn/react-compiler).
+
+## Step 16 - Rebuild a feature independently under interview constraints
+
+<a id="step-16-interview-rebuild"></a>
+
+**Time:** 45-60 minutes timed exercise, then 20-30 minutes review
+**Starting point:** Steps 11-15 cover table search/pagination, async search, a native dialog, testing, and performance reasoning.
+**Goal:** Demonstrate independent problem-solving by designing and explaining one small feature without copying a lesson implementation. This step adds no new feature implementation.
+
+[Previous: Step 15](#step-15-interview-performance) | [Roadmap](#interview-extension-roadmap) | [Next: Interview extension roadmap](#interview-extension-roadmap)
+
+### WHAT / WHY / HOW
+
+- **What:** A time-boxed mock interview to implement one bounded version of the searchable table, async search, or dialog feature and explain its failure cases.
+- **Why:** Interviews assess how you clarify requirements, choose state boundaries, handle asynchronous behavior and accessibility, test observable outcomes, and communicate trade-offs - not whether you remember a particular lesson's code.
+- **How:** Pick one prompt, state assumptions, sketch data/state transitions, implement only the agreed scope in a scratch branch or isolated exercise, test it, and narrate trade-offs. Do not copy code into the application from this lesson.
+
+### Learning objectives
+
+- Turn an underspecified UI request into explicit behavior and acceptance criteria.
+- Choose state and effects based on ownership and external synchronization needs.
+- Handle stale async results and accessible interaction behavior deliberately.
+- Explain the difference between development diagnostics and production lifecycle behavior.
+
+### 1. Choose one timed prompt
+
+Use one prompt only; the exercise is independent of the earlier step implementation.
+
+**A - Searchable table (45 minutes):** Given a stable in-memory array of records, build a labeled search input and a table that filters by name, paginates at 20 rows, preserves a useful empty state, and uses stable row keys. Clarify whether pagination resets when the query changes and whether matching is case-insensitive.
+
+**B - Async search (45 minutes):** Build a labeled search box that starts a request after the chosen input policy, handles loading/empty/error states, and never lets an older response replace a newer query's results. Clarify minimum query length, delay policy, and whether an in-flight request is cancelled or merely ignored.
+
+**C - Native dialog (45 minutes):** Build an accessible open/close flow using `<dialog>` and its native methods. Define initial focus, close-button behavior, Escape behavior, and cleanup when the owning component unmounts. Clarify any browser support assumptions.
+
+For all prompts, keep the requirements intentionally small. State assumptions before coding and ask which behavior is most important if time runs short.
+
+### 2. Use a short design-and-test loop
+
+```mermaid
+flowchart TD
+  A["Clarify scope and assumptions"] --> B["Name state and ownership"]
+  B --> C["Implement smallest observable behavior"]
+  C --> D["Test success and edge cases"]
+  D --> E{"Time remains?"}
+  E -- "Yes" --> F["Improve one weakness"]
+  F --> D
+  E -- "No" --> G["Summarize trade-offs and next steps"]
+```
+
+### 3. Trace the decision points
+
+```mermaid
+sequenceDiagram
+  participant I as Interviewer
+  participant C as Candidate
+  participant U as UI
+  participant X as External system (if any)
+  I->>C: Present bounded prompt
+  C->>I: Clarify acceptance criteria
+  C->>C: Sketch state, ownership, failure cases
+  C->>U: Implement one observable slice
+  opt Async search or dialog integration
+    U->>X: Request, or synchronize native dialog
+    X-->>U: Result, error, or browser event
+    U->>U: Ignore stale work or clean up resource
+  end
+  C->>I: Demonstrate tests and explain trade-offs
+```
+
+### 4. Score the explanation, not just the demo
+
+Rate each item 0 (missing), 1 (partial), or 2 (clear and correct). A strong result is 8/10 or better, with no critical correctness or accessibility omission; the score is a coaching rubric, not a hiring cutoff.
+
+| Area | Evidence for 2 points |
+|---|---|
+| Scope | Acceptance criteria and at least one explicit assumption stated before implementation |
+| State and correctness | State has a clear owner; stale requests, pagination reset, or dialog cleanup considered as applicable |
+| Accessibility and tests | Labeled controls, keyboard/native semantics, and meaningful behavior tests included as applicable |
+| Communication | Narrates decisions, avoids unnecessary abstraction, and identifies one trade-off |
+| Debugging | Reproduces a failure, isolates the cause, and explains how the test catches regression |
+
+### Debugging exercise
+
+Review these interview statements and correct the inaccurate part:
+
+1. **"Strict Mode remounts the entire DOM tree to simulate production."**
+   **Answer:** At a root Strict Mode boundary in development, React runs an extra Effect setup-and-cleanup cycle to expose missing cleanup; it is not a general full DOM remount. React also repeats certain pure render work. A nested Strict Mode boundary does not run extra initial Effect cycles if that behavior could not occur in production.
+2. **"An Effect with `[]` runs once, full stop."**
+   **Answer:** It runs for a component mount in production under ordinary conditions, but in development root Strict Mode runs an extra setup/cleanup cycle before the lasting setup. It can also run again after a real unmount and remount. The setup must be paired with cleanup for external resources.
+3. **"useEffect always runs after the browser paints."**
+   **Answer:** React generally lets paint happen first for non-interaction updates, but interaction-caused Effects may run before paint; there is no universal timing promise. Use `useLayoutEffect` only when pre-paint layout synchronization is needed.
+4. **"A setter changes the state variable immediately, so the next line reads the new value."**
+   **Answer:** A render sees a state snapshot. Calling a setter requests another render; the current handler's closed-over variable does not change synchronously. A later render receives the updated value.
+
+### Interview prerequisites and nuance corrections
+
+- **Closures:** A callback observes values from the render in which it was created. For delayed work, recognize stale closures and use appropriate dependencies, functional state updates, or a ref only when justified.
+- **Promises and fetch:** Promises settle asynchronously. For search, define request ordering; abort with `AbortController` when appropriate, and/or guard commits so stale results cannot overwrite current ones. Aborting is resource cleanup, not a universal guarantee that already-completed work disappears.
+- **Accessibility:** Use native elements and labels, preserve keyboard behavior, manage dialog focus, and verify accessible names/roles/states. A visual click-through alone is not an accessibility test.
+- **React and Next.js are not identical:** React is a UI library. Next.js supplies framework conventions such as routing, rendering, and Server/Client Component boundaries. A React concept may transfer, but framework behavior must be described as framework behavior, not a universal React rule.
+- **Strict Mode:** Development checks deliberately reveal impure rendering and missing Effect/ref cleanup. At the root, the extra initial Effect cycle is setup -> cleanup -> setup; it does not mean an entire document DOM is torn down and rebuilt.
+- **Effect timing:** `useEffect` synchronizes with an external system after commit; its exact relation to paint depends on circumstances. It is not a generic place to derive render data or implement every event.
+- **State snapshots:** A setter schedules an update; do not expect a local state variable in the current event-handler closure to change synchronously.
+
+### Tricky interview questions and answers
+
+#### Q1. What is your first move when given an underspecified UI task?
+
+**Interview-ready answer:** I clarify the observable behavior, edge cases, and constraints, then state any assumptions I will use. I identify the state owner and external systems before choosing hooks. I implement the smallest complete path and test it before adding optional polish.
+
+**Example:** For table search, ask whether search applies to all records or only the current page and whether a query change resets pagination.
+
+**Senior follow-up:** If the interviewer does not answer, state a reasonable default, keep the design easy to change, and explain the consequences.
+
+#### Q2. Why can a fetch Effect produce stale results, and how do you prevent them?
+
+**Interview-ready answer:** Requests can finish out of order, so an earlier query can resolve after a newer one. I use an abort signal or a request identity/active flag in cleanup to prevent stale work from committing, and I represent loading, success, empty, and error states explicitly.
+
+**Example:** When the query changes, abort the prior fetch with `AbortController`; in the completion path, only update state if the request remains current.
+
+**Senior follow-up:** Cancellation reduces unnecessary work when supported, but correctness should still account for races and for work that has already settled.
+
+#### Q3. What does root Strict Mode teach you about Effects?
+
+**Interview-ready answer:** In development it stress-tests an Effect with an extra setup-and-cleanup cycle before the lasting setup. A correct Effect should release the resource it acquired, such as a listener, timer, subscription, or dialog state. It is a diagnostic behavior, not a promise that production remounts the whole DOM.
+
+**Example:** Add a window event listener in setup and remove the same listener in cleanup.
+
+**Senior follow-up:** Strict Mode on a subtree has a caveat: React avoids an initial extra Effect cycle when that parent/child sequence could not occur in production.
+
+#### Q4. When do you use an Effect, and how do you describe its timing?
+
+**Interview-ready answer:** I use an Effect to synchronize committed React state with an external system, not to derive values that can be computed during render. React generally allows paint before a non-interaction Effect, but interaction-caused Effects may run before paint; I do not depend on a universal after-paint guarantee.
+
+**Example:** Subscribe to a browser event in an Effect and return a cleanup function; derive a filtered array directly or with measured memoization instead of copying it into state through an Effect.
+
+**Senior follow-up:** If visual measurement or positioning must happen before paint, consider `useLayoutEffect` and account for its blocking cost.
+
+#### Q5. What does calling a state setter mean inside an event handler?
+
+**Interview-ready answer:** It queues an update for a future render; it does not mutate the state snapshot captured by the current render. I use the functional updater form when the next value depends on the previous value, especially across queued updates.
+
+**Example:** `setPage((currentPage) => currentPage + 1)` avoids calculating from a stale captured page value.
+
+**Senior follow-up:** Batching can group updates, but it does not change the snapshot semantics of the currently executing handler.
+
+### Expandable architecture and solution outline
+
+<details>
+<summary>Open after attempting the exercise: a concise design outline</summary>
+
+1. **Table:** Keep the query and page as local state. Derive filtered rows from the stable input data; reset or clamp the page when the query changes so the selected page remains valid. Slice only after filtering. Test matching, empty results, page bounds, labels, and stable keys.
+2. **Async search:** Keep input state separate from result state. Put request work in an Effect only because it synchronizes with the network; include all reactive dependencies, abort/guard the previous request in cleanup, and model loading/error/empty/success. Test out-of-order completion deterministically.
+3. **Dialog:** Use the native `<dialog>` methods and browser semantics. Synchronize the element from an Effect when needed, handle the close event, restore/maintain sensible focus, and clean up any resource or state synchronization. Test keyboard operation and accessible name/state as well as button activation.
+4. **Across all prompts:** Keep rendering pure; do not copy derived data into state without a reason. Keep the exercise scoped, describe framework-specific behavior precisely, and identify what you would measure or test next.
+
+</details>
+
+### 5. Final page wiring for the completed interview lab
+
+The prompt above is intentionally independent. After completing it, mount the four lesson components on the interview-lab route. This is the final composition, not a new feature for the timed exercise.
+
+Path: `app/interview-lab/page.tsx`
+
+```tsx
+import TaskTable from './TaskTable';
+import AsyncTaskSearch from './AsyncTaskSearch';
+import DraftDialog from './DraftDialog';
+import PerformanceLab from './PerformanceLab';
+
+export default function InterviewLabPage() {
+  return (
+    <main>
+      <h1>React interview lab</h1>
+      <TaskTable />
+      <AsyncTaskSearch />
+      <DraftDialog />
+      <PerformanceLab />
+    </main>
+  );
+}
+```
+
+### Complexity and costs
+
+- Table search commonly scans O(n) records, then slices a page of size p; temporary filtered results use O(m) space for m matches.
+- Async search has network latency and server cost per request; cancellation, minimum query length, or a delay policy should be selected from product behavior and measured load, not assumed.
+- A dialog has small rendering cost but important focus, keyboard, and lifecycle correctness requirements.
+- A timed interview trades completeness for clarity. Explicit scope and a working tested slice are more valuable than unverified infrastructure.
+
+### Exit checklist
+
+- [ ] Completed one prompt within the time box and stated assumptions aloud.
+- [ ] Explained state ownership, one failure mode, and the test for it.
+- [ ] Corrected the Strict Mode, Effect timing, and state snapshot misconceptions.
+- [ ] Distinguished React behavior from Next.js conventions.
+- [ ] Named one deliberate trade-off and a sensible next validation step.
+- [ ] Confirmed only `PerformanceLab.tsx` and the page wiring are new in this step.
+
+**Suggested commit:** `docs: add independent React interview rebuild`
+
+**Sources:** [StrictMode](https://react.dev/reference/react/StrictMode), [useEffect](https://react.dev/reference/react/useEffect), [State as a Snapshot](https://react.dev/learn/state-as-a-snapshot), [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect), [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components).
