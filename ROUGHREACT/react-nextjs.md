@@ -1,4 +1,4 @@
-# Learn React with Next.js — Step by Step (Steps 1–10)
+# Learn React with Next.js — Step by Step (Steps 0–16)
 
 You will build **one small app, a Task Manager**, and grow it step by step.
 Each step introduces React ideas, gives you **complete, commented code**, and ends with **Q&A** and a small **exercise**.
@@ -12,6 +12,7 @@ Each step introduces React ideas, gives you **complete, commented code**, and en
 
 ## Table of contents
 
+- [Roadmap and priorities](#roadmap-and-priorities)
 - [How to use this guide](#how-to-use-this-guide)
 - [Step 0 — Setup](#step-0--setup)
 - [Step 1 — JSX, components, and props](#step-1--jsx-components-and-props)
@@ -32,6 +33,64 @@ Each step introduces React ideas, gives you **complete, commented code**, and en
 - [Common React questions (Q&A)](#common-react-questions-qa)
 - [Troubleshooting: fix the broken code](#troubleshooting-fix-the-broken-code)
 - [Error message lookup table](#error-message-lookup-table)
+- [Interview extension: Steps 11–16](#interview-extension-roadmap)
+
+---
+
+## Roadmap and priorities
+
+Follow the steps in order when learning for the first time. The priorities
+below show where to spend extra interview practice time, not which foundational
+steps to skip. They are study recommendations, not measured interview-frequency
+rankings.
+
+| Step | Topic | What you can demonstrate | Interview priority | Practice time |
+|---|---|---|---|---|
+| [0](#step-0--setup) | Project setup | Run the app and explain the development tools | Prerequisite | 30–60 min |
+| [1](#step-1--jsx-components-and-props) | JSX, components, props | Split UI into components with clear input contracts | Core | 1–2 h |
+| [2](#step-2--lists-keys-and-conditional-rendering) | Lists, keys, conditional UI | Render changing lists while preserving record identity | Core | 1–2 h |
+| [3](#step-3--state-events-and-forms-usestate) | State, events, forms | Build controlled inputs and immutable updates | Core | 2–3 h |
+| [4](#step-4--lifting-state-up-and-derived-state) | State ownership and derived data | Share state without maintaining conflicting copies | Core | 1–2 h |
+| [5](#step-5--side-effects-useeffect-and-localstorage) | Effects and external synchronization | Explain dependencies, cleanup, and client-only storage | Core | 2–3 h |
+| [6](#step-6--usereducer-and-custom-hooks) | Reducers and custom hooks | Organize state transitions and reuse behavior | Important | 1–2 h |
+| [7](#step-7--context-usecontext-for-a-theme) | Context | Share cross-tree values and explain update boundaries | Important | 1–2 h |
+| [8](#step-8--routing-pages-links-layouts-dynamic-routes) | Next.js routing | Build routes, shared layouts, and dynamic pages | Next.js core | 1–2 h |
+| [9](#step-9--server-components-data-fetching-suspense-errors) | Server/Client Components and data | Choose rendering boundaries and handle loading/errors | Next.js core | 2–3 h |
+| [10](#step-10--server-actions-and-form-hooks) | Server Actions and pending forms | Explain server mutations, validation, and UI feedback | Next.js core | 2–3 h |
+| [11](#step-11-interview-table) | Searchable, sortable, paginated table | Combine derived state and semantic UI independently | Core practical | 90–120 min |
+| [12](#step-12-interview-async) | Async autocomplete | Handle debounce, cancellation, stale responses, and errors | Core practical | 2–3 h |
+| [13](#step-13-interview-modal) | Accessible dialog and refs | Demonstrate validation, keyboard behavior, and focus return | Core practical | 90–120 min |
+| [14](#step-14-interview-testing) | Component and integration tests | Test user behavior and deterministic async races | Core practical | 2–3 h |
+| [15](#step-15-interview-performance) | Measured performance | Distinguish memoization, deferred rendering, and DOM bounds | Important | 90–120 min |
+| [16](#step-16-interview-rebuild) | Independent timed rebuild | Clarify requirements, implement, test, and explain trade-offs | Essential review | 45–60 min per mock |
+
+**Time budget:** roughly 25–40 focused hours for a first pass through Steps
+0–15, then repeated rebuilds and mocks. These are estimates; beginners may
+need longer, especially for JavaScript, TypeScript, promises, or browser APIs.
+Do not treat finishing the reading as finishing interview preparation.
+
+### How to prioritize review
+
+1. **React foundations first:** revisit Steps 1–5 until you can explain props,
+   state snapshots, keys, immutable updates, derived state, and effect cleanup
+   without memorized definitions.
+2. **Practice complete UI behavior:** rebuild Steps 11–14 without copying.
+   Include loading, empty, error, keyboard, and race-condition cases, not just
+   a successful click-through.
+3. **Prepare the framework boundary:** for Next.js roles, practice Steps 8–10
+   and distinguish framework routing/server behavior from general React.
+4. **Add tools for a reason:** use reducers/context when state ownership
+   calls for them; measure before adding performance hooks in Step 15.
+5. **Prove independent ability:** use Step 16 mocks, then revisit the weakest
+   concept rather than repeatedly rereading the easiest lesson.
+
+The short **"What's next (Steps 11+)"** section later in the original material
+is an optional product/infrastructure backlog. The implemented interview
+continuation is [Steps 11–16](#interview-extension-roadmap); follow the numbered
+table above for this guide's learning sequence.
+
+For the API, SQL, authentication, and deployment side, use the
+[backend interview guide](./BACKEND_INTERVIEW_PREP.md).
 
 ---
 

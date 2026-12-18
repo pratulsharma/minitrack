@@ -4,7 +4,7 @@ One beginner-friendly document for **full-stack engineers preparing for backend
 interviews**. Build a small owner-scoped task API, explain it aloud, break it
 deliberately, and test the failures.
 
-This is the backend companion to the [React guide](./doc.md).
+This is the backend companion to the [React guide](./react-nextjs.md).
 It does not replace that guide or modify your learner apps. All implementation
 paths in this document are inside a **new, separate practice directory**
 called `backend-interview-lab/`. Code is introduced progressively, not copied
