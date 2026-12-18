@@ -234,6 +234,52 @@ something **new**. If you only recalled Friday, just rescore the table.
 Do **not** reread system-design-concepts or the TypeScript primer cover to
 cover.
 
+---
+
+## 2026-12-13 (Sunday) — Q&A
+
+Learned (reference): URL shortener redirect is **status + `Location`**, not
+the page body. Prefer **302** until the mapping is truly permanent. Redirect
+LB: **stateless HTTP (L7)**, no sticky sessions; **separate** from create.
+
+### Q1. Does 301/302 make the browser open the long URL?
+
+**Short:** Almost. The shortener does **not** send the long page. It sends
+**301 or 302** and a **`Location`** header with the long URL. The **browser**
+then does a **new** GET to that URL. 302 = temporary (browser asks you again;
+good if the destination can change or you count clicks). 301 = permanent
+(browser/CDN may cache and skip your server next time).
+
+**Recall prompt:** What two pieces are in the redirect response? Why not 301
+first?
+
+- [URL shortener notes](../lessons/system-design/url-shortener-system-design.md)
+
+### Q2. What load balancer for a URL shortener?
+
+**Short:** Redirects are tiny, **stateless**, and ~100× creates. Use an **HTTP
+(L7)** load balancer, **round-robin** (or least connections), **no sticky
+sessions**. Put a **separate** LB (or pool) on create vs redirect. L4/TCP is
+enough if create and redirect already have different hostnames. Need L7 if one
+hostname must split `POST /api` vs `GET /{code}`.
+
+**Recall prompt:** Why not sticky sessions? Why two pools?
+
+- [URL shortener notes](../lessons/system-design/url-shortener-system-design.md)
+
+### Q3. How do you choose a cache?
+
+**Short:** Ask: what key, who shares it, how stale is OK, what if it dies?
+URL shortener: key = short code, value = long URL. Many redirect servers →
+**shared Redis**, not RAM on one box. Read-heavy + same popular codes → cache
+helps. TTL + delete-from-cache when a link changes. Cache down → read DB
+(slower), still 302.
+
+**Recall prompt:** Why not a cache only inside each server? Why not 301 as the
+cache?
+
+- [URL shortener notes](../lessons/system-design/url-shortener-system-design.md)
+
 ### Monday (preview, not tomorrow)
 
 [Prep Day 17](../lessons/interview-prep/prep-day-17.md) if you are on the

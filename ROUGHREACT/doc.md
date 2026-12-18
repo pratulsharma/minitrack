@@ -1,0 +1,3958 @@
+# Learn React with Next.js — Step by Step (Steps 1–10)
+
+You will build **one small app, a Task Manager**, and grow it step by step.
+Each step introduces one or two React ideas, gives you **complete, tested code**, and ends with **Q&A** and a small **exercise**.
+
+> ✅ All code in this guide was tested with **Next.js 16.5**, **React 19.3**, **Tailwind CSS 4**, and **Node.js 22**
+> (type-check, lint, production build, and in-browser click tests).
+
+> 📋 **Track your progress:** [REACT_SKILLS_CHECKLIST.md](./REACT_SKILLS_CHECKLIST.md) breaks React into 194 topics, each with example code and a checkbox, from beginner to expert. Use it alongside this guide.
+
+---
+
+## Table of contents
+
+- [How to use this guide](#how-to-use-this-guide)
+- [Step 0 — Setup](#step-0--setup)
+- [Step 1 — JSX, components, and props](#step-1--jsx-components-and-props)
+- [Step 2 — Lists, keys, and conditional rendering](#step-2--lists-keys-and-conditional-rendering)
+- [Step 3 — State, events, and forms (`useState`)](#step-3--state-events-and-forms-usestate)
+- [Step 4 — Lifting state up and derived state](#step-4--lifting-state-up-and-derived-state)
+- [Step 5 — Side effects (`useEffect`) and localStorage](#step-5--side-effects-useeffect-and-localstorage)
+- [Step 6 — `useReducer` and custom hooks](#step-6--usereducer-and-custom-hooks)
+- [Step 7 — Context (`useContext`) for a theme](#step-7--context-usecontext-for-a-theme)
+- [Step 8 — Routing: pages, links, layouts, dynamic routes](#step-8--routing-pages-links-layouts-dynamic-routes)
+- [Step 9 — Server Components, data fetching, Suspense, errors](#step-9--server-components-data-fetching-suspense-errors)
+- [Step 10 — Server Actions and form hooks](#step-10--server-actions-and-form-hooks)
+- [Final folder structure](#final-folder-structure)
+- [Next.js 16 gotchas (vs. older tutorials)](#nextjs-16-gotchas-vs-older-tutorials)
+- [Quick reference cheat sheet](#quick-reference-cheat-sheet)
+- [Tailwind CSS cheat sheet](#tailwind-css-cheat-sheet)
+- [What's next (Steps 11+)](#whats-next-steps-11)
+- [Common React questions (Q&A)](#common-react-questions-qa)
+- [Troubleshooting: fix the broken code](#troubleshooting-fix-the-broken-code)
+- [Error message lookup table](#error-message-lookup-table)
+
+---
+
+## How to use this guide
+
+1. **Type the code yourself**; don't just copy and paste. Typing builds muscle memory.
+2. After each step, **run the app** and do the "Check it works" list.
+3. Read the **Q&A**, and try to answer each question *before* reading the answer.
+4. Do the **exercise** before moving on. Struggling a little is how you learn.
+5. Commit after each step (`git commit -m "step 3"`), so you can always go back.
+
+When a step says **"Replace the file"**, replace the whole file with the code shown.
+When it says **"Create"**, make a new file.
+
+---
+
+## Step 0 — Setup
+
+### 0.1 Use Node.js 20.9 or newer
+
+Next.js 16 needs **Node.js 20.9+**. Your machine's default is currently **Node 18**, but Node 22 is already installed through `nvm`:
+
+```bash
+node -v                  # shows v18.x → too old
+nvm use 22               # switch to Node 22 in this terminal
+nvm alias default 22     # (optional) make Node 22 the default for new terminals
+node -v                  # should show v22.x
+```
+
+### 0.2 Create the project
+
+From the `INTIU` folder:
+
+```bash
+cd /Users/psharma/LEARNREACT/INTIU
+npx create-next-app@latest task-manager --ts --tailwind --eslint --app --no-src-dir --import-alias "@/*" --use-npm --no-react-compiler
+cd task-manager
+npm run dev
+```
+
+Open http://localhost:3000. You should see the Next.js welcome page.
+
+**What the flags mean:**
+
+| Flag | Meaning |
+|---|---|
+| `--ts` | Use TypeScript (`.tsx` files) |
+| `--tailwind` | Use Tailwind CSS for styling (utility classes like `p-4`, `text-xl`) |
+| `--eslint` | Add a linter that catches bugs, including React hook mistakes |
+| `--app` | Use the **App Router** (the modern `app/` folder) |
+| `--no-src-dir` | Put `app/` at the project root, not in `src/` |
+| `--import-alias "@/*"` | Lets you write `@/components/X` instead of `../../components/X` |
+| `--no-react-compiler` | Keep things simple while learning (you'll learn memoization manually first) |
+
+### 0.3 What was generated
+
+```
+task-manager/
+├── app/
+│   ├── layout.tsx      ← Root layout: wraps every page (<html>, <body>)
+│   ├── page.tsx        ← The home page ("/")
+│   └── globals.css     ← Global styles (Tailwind is imported here)
+├── public/             ← Static files (images, icons)
+├── next.config.ts      ← Next.js settings
+├── AGENTS.md           ← Notes for AI coding assistants (you can ignore it)
+├── package.json        ← Dependencies and scripts
+└── tsconfig.json       ← TypeScript settings
+```
+
+Open `next.config.ts`. You'll see `cacheComponents: true`. This is the new default in Next.js 16 and matters in Steps 8–10.
+
+**Useful commands:**
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server with hot reload |
+| `npm run lint` | Check code for problems |
+| `npm run build` | Make a production build (also catches many errors) |
+| `npm start` | Run the production build |
+
+### Q&A — Setup
+
+**Q: What is the difference between React and Next.js?**
+A: **React** is a library for building UI out of components. It doesn't decide how you do routing, data fetching, or server rendering. **Next.js** is a **framework built on React** that adds file-based routing, server rendering, Server Components, Server Actions, image and font optimization, and a build system.
+
+**Q: What is the App Router?**
+A: The modern way to build Next.js apps using the `app/` folder. Folders become URLs, and special files (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`) have special meanings. The older `pages/` folder ("Pages Router") still exists, but new projects should use the App Router. **When following tutorials, make sure they use the App Router.**
+
+**Q: Why TypeScript?**
+A: It catches mistakes (wrong prop names, missing fields) *while you type*, before you run the code. Almost all professional React work uses TypeScript.
+
+**Q: Why does `npm run dev` say "Turbopack"?**
+A: Turbopack is the fast bundler Next.js uses by default. It turns your `.tsx` files into JavaScript the browser can run.
+
+---
+
+## Step 1 — JSX, components, and props
+
+### 🎯 Goal
+
+Show a page with a title and three tasks, using your own `TaskItem` component.
+
+### 📖 Concepts
+
+**Component**: a JavaScript function that returns UI. Its name **must start with a capital letter**.
+
+```tsx
+function Greeting() {
+  return <h1>Hello!</h1>;
+}
+```
+
+**JSX**: HTML-like syntax inside JavaScript. It compiles to function calls. Key rules:
+- Return **one root element**. Wrap siblings in a `<div>` or a fragment: `<>...</>`.
+- Use `className` instead of `class`, and `htmlFor` instead of `for`.
+- Close every tag: `<input />`, `<br />`.
+- Use `{ }` to insert any JavaScript **expression**: `{userName}`, `{1 + 2}`, `{items.length}`.
+
+**Props**: inputs passed to a component, like HTML attributes. Props are **read-only**.
+
+```tsx
+<TaskItem title="Learn JSX" />      // passing a prop
+function TaskItem({ title }) { … }   // receiving it (destructuring)
+```
+
+**Server Component (default)**: In the App Router, every component is a **Server Component** unless the file starts with `"use client"`. Server Components run on the server and send HTML to the browser. They can't use state or click handlers (you'll learn Client Components in Step 3).
+
+**Tailwind CSS (styling)**: Instead of writing CSS files, you add small **utility classes** to `className`. Each class does one thing:
+
+```tsx
+<p className="mb-4 text-xl font-bold text-blue-600">Hello</p>
+//           ↑ margin  ↑ size   ↑ weight   ↑ color
+```
+
+How to read the class names:
+- **Spacing** uses a scale where **1 = 4px**: `p-4` is 16px padding, `mb-2` is 8px margin below. Directions: `p` = all sides, `px` = left and right, `py` = top and bottom, `pt`/`pb`/`pl`/`pr` = one side. The same goes for margin (`m`, `mx`, `mt`, …).
+- **Colors** are `name-shade`: `bg-gray-50` (very light) up to `bg-gray-950` (very dark). `bg-` = background, `text-` = text color, `border-` = border color.
+- **Variants** are prefixes that apply a class only in a certain situation: `hover:underline` (mouse over), `disabled:opacity-50` (disabled), `dark:bg-gray-900` (dark mode), `md:flex` (screens 768px and wider).
+
+The code in every step has comments explaining each new Tailwind class the first time it appears. There's a full [Tailwind cheat sheet](#tailwind-css-cheat-sheet) near the end of this guide.
+
+> **Tip:** Install the **Tailwind CSS IntelliSense** extension in VS Code. Hover over any class to see the exact CSS it produces, and get autocomplete while typing.
+
+### 🛠 Build it
+
+**Plan for this step:** Clean up the starter files, create your first reusable component (`TaskItem`), and use it three times on the home page with different props.
+
+**1. Replace** `app/globals.css`
+
+**What we'll do:** Remove the starter styles and keep only Tailwind, so you start from a clean slate.
+
+```css
+/* Load Tailwind CSS. It gives us utility classes like p-4, text-xl, and bg-white. */
+@import "tailwindcss";
+```
+
+**2. Replace** `app/layout.tsx`
+
+**What we'll do:** The root layout is the frame around every page. We'll set the browser tab title, add the required `<html>` and `<body>` tags, and center the content in a narrow column.
+
+```tsx
+// Import the TypeScript type for page metadata (title, description).
+import type { Metadata } from "next";
+// Import the global CSS once here, so it applies to every page.
+import "./globals.css";
+
+// Next.js reads this object and turns it into <title> and <meta> tags.
+export const metadata: Metadata = {
+  title: "Task Manager",
+  description: "Learning React step by step",
+};
+
+// The root layout wraps EVERY page in the app.
+// `children` is the page currently being shown (for "/", that's app/page.tsx).
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode; // ReactNode = anything React can render
+}) {
+  return (
+    // The root layout must contain the <html> and <body> tags.
+    <html lang="en">
+      {/* In JSX, use className instead of class. Each word is a Tailwind class:
+          min-h-screen  → at least as tall as the browser window
+          bg-gray-50    → very light gray background (50 = lightest … 950 = darkest)
+          text-gray-900 → almost-black text color */}
+      <body className="min-h-screen bg-gray-50 text-gray-900">
+        {/* mx-auto  → equal automatic left/right margins, which centers the element
+            max-w-xl → never wider than 36rem (576px)
+            p-6      → padding of 1.5rem (24px) on all four sides */}
+        <main className="mx-auto max-w-xl p-6">{children}</main>
+      </body>
+    </html>
+  );
+}
+```
+
+**3. Create** `components/TaskItem.tsx`
+
+**What we'll do:** Create your first component, in a new `components` folder at the project root (next to `app/`). It receives a task title as a **prop** and shows it as a styled list item. Because the title comes from outside, you can reuse the component for any task.
+
+```tsx
+// Describe which props TaskItem accepts. TypeScript warns you
+// if you forget a prop or pass the wrong type.
+type TaskItemProps = {
+  title: string;
+};
+
+// A component is a function that returns JSX. Its name must start with a capital letter.
+// `{ title }` pulls the `title` prop out of the props object (this is called destructuring).
+export default function TaskItem({ title }: TaskItemProps) {
+  // Curly braces { } insert a JavaScript value into the JSX.
+  // Tailwind classes on the <li>:
+  //   rounded-lg → rounded corners          border → thin 1px border
+  //   bg-white   → white background         p-3    → 12px padding inside
+  //   shadow-sm  → small drop shadow under the card
+  return <li className="rounded-lg border bg-white p-3 shadow-sm">{title}</li>;
+}
+```
+
+**4. Replace** `app/page.tsx`
+
+**What we'll do:** Build the home page (`/`). We'll show a heading, a welcome message that uses a variable, and three `TaskItem` components with different `title` props.
+
+```tsx
+// "@/" is a shortcut for the project root, so this means ./components/TaskItem.tsx.
+import TaskItem from "@/components/TaskItem";
+
+// app/page.tsx is the page for the "/" URL.
+// It has no "use client", so it's a Server Component: it runs on the server.
+export default function HomePage() {
+  // A normal JavaScript variable that we display in the JSX below.
+  const userName = "Priya";
+
+  return (
+    // A component must return ONE root element, so everything is wrapped in a <div>.
+    <div>
+      {/* mb-1 → small margin below (4px)   text-2xl → large text (24px)   font-bold → bold */}
+      <h1 className="mb-1 text-2xl font-bold">My Tasks</h1>
+      {/* {userName} is replaced by the variable's value: "Welcome, Priya!"
+          mb-4 → margin below of 16px   text-gray-500 → medium gray text */}
+      <p className="mb-4 text-gray-500">Welcome, {userName}!</p>
+
+      {/* space-y-2 → 8px of vertical space between each child (each <li>) */}
+      <ul className="space-y-2">
+        {/* Use your component like an HTML tag, and pass data through props. */}
+        <TaskItem title="Learn JSX" />
+        <TaskItem title="Learn components" />
+        <TaskItem title="Learn props" />
+      </ul>
+    </div>
+  );
+}
+```
+
+### ✅ Check it works
+
+- The page shows "My Tasks", "Welcome, Priya!", and three white task cards.
+- Change `userName`, save, and the page updates instantly (hot reload).
+
+### 🔍 How it works
+
+```
+RootLayout (app/layout.tsx)       ← wraps every page
+└── HomePage (app/page.tsx)       ← passed in as `children`
+    ├── <h1>, <p>
+    └── <ul>
+        ├── TaskItem title="Learn JSX"
+        ├── TaskItem title="Learn components"
+        └── TaskItem title="Learn props"
+```
+
+### ⚠️ Common mistakes
+
+- Lowercase component name (`<taskItem />`): React treats it as an HTML tag and nothing renders.
+- Using `class` instead of `className`.
+- Forgetting `export default`, which causes an "Element type is invalid" error.
+- Returning two sibling elements without a wrapper.
+
+### ❓ Q&A
+
+**Q: What does JSX compile to?**
+A: Function calls that create JavaScript objects describing the UI. `<h1 className="x">Hi</h1>` becomes roughly `jsx("h1", { className: "x", children: "Hi" })`. React uses these objects to update the real DOM.
+
+**Q: Why must component names start with a capital letter?**
+A: That's how JSX tells them apart. `<div>` is an HTML tag, while `<TaskItem>` is a variable that refers to your function.
+
+**Q: Can a component change its own props?**
+A: **No.** Props are read-only. To change data over time, use **state** (Step 3). Think of props as function arguments: the *parent* decides them.
+
+**Q: What is `children`?**
+A: A special prop holding whatever you put *between* a component's tags. In `RootLayout`, `children` is the current page. `<Card><p>Hi</p></Card>` passes `<p>Hi</p>` as `children`.
+
+**Q: What does `{ title }: TaskItemProps` mean?**
+A: `{ title }` **destructures** the props object (like `const title = props.title`). `: TaskItemProps` is the TypeScript type that says what props are allowed.
+
+**Q: What does `export const metadata` do?**
+A: It's a Next.js feature that sets the `<title>` and `<meta>` tags for SEO. It only works in Server Components (`layout.tsx`/`page.tsx`).
+
+**Q: Is `HomePage` running in the browser?**
+A: No. It's a **Server Component**, so it runs on the server (or at build time) and sends plain HTML. That's why it ships zero JavaScript for itself.
+
+**Q: What can go inside `{ }` in JSX?**
+A: Any **expression** (something that produces a value): variables, math, function calls, ternaries, `.map()`. *Statements* like `if` or `for` can't go there directly.
+
+### 🏋️ Exercise
+
+Add a `priority` prop (`"low" | "medium" | "high"`) to `TaskItem` and display it next to the title, like `Learn JSX (high)`.
+
+---
+
+## Step 2 — Lists, keys, and conditional rendering
+
+### 🎯 Goal
+
+Render tasks from an **array of data** instead of hardcoding each one, and show different UI depending on the data.
+
+### 📖 Concepts
+
+**Rendering lists with `.map()`**: turn each item of an array into JSX.
+
+```tsx
+{tasks.map((task) => <TaskItem key={task.id} task={task} />)}
+```
+
+**`key` prop**: each item in a list needs a **stable, unique** `key` so React can tell which item is which when the list changes. Use IDs from your data. **Avoid array indexes** when items can be added, removed, or reordered.
+
+**Conditional rendering**, in three common patterns:
+
+```tsx
+{isDone && <span>Done</span>}                   // show or nothing
+{count === 0 ? <Empty /> : <List />}            // either/or
+if (!user) return <Login />;                    // early return
+```
+
+### 🛠 Build it
+
+**Plan for this step:** Move the task data into an array, describe its shape with a TypeScript type, and render it with `.map()`. Finished tasks get a "Done" badge, and an empty list shows a friendly message.
+
+**1. Create** `lib/types.ts`
+
+**What we'll do:** Create a `lib` folder at the project root for non-UI code. In it, define the shape of a task in one place so every file agrees on it.
+
+```ts
+// A "type" describes the shape of an object.
+// `export` lets other files import it.
+export type Task = {
+  id: string; // unique id, used as the React `key`
+  title: string; // the text shown to the user
+  done: boolean; // true when the task is finished
+};
+```
+
+**2. Create** `lib/sample-tasks.ts`
+
+**What we'll do:** Create some starter data: an array of three tasks.
+
+```ts
+// `import type` imports only the TypeScript type (no code runs).
+import type { Task } from "./types";
+
+// Task[] means "an array of Task objects".
+export const sampleTasks: Task[] = [
+  { id: "1", title: "Learn JSX", done: true },
+  { id: "2", title: "Learn components and props", done: true },
+  { id: "3", title: "Learn lists and keys", done: false },
+];
+```
+
+**3. Replace** `components/TaskItem.tsx`
+
+**What we'll do:** Instead of just a title, the component now receives a whole `task` object. Finished tasks are crossed out and get a green "Done" badge.
+
+```tsx
+import type { Task } from "@/lib/types";
+
+type TaskItemProps = {
+  task: Task; // the whole task object (id, title, done)
+};
+
+export default function TaskItem({ task }: TaskItemProps) {
+  return (
+    // New Tailwind classes:
+    //   flex            → put children side by side in a row (flexbox)
+    //   items-center    → center them vertically
+    //   justify-between → push the first child to the left and the last to the right
+    <li className="flex items-center justify-between rounded-lg border bg-white p-3 shadow-sm">
+      {/* Ternary (condition ? a : b): choose the CSS classes based on task.done.
+          text-gray-400 → light gray   line-through → a line through the text */}
+      <span className={task.done ? "text-gray-400 line-through" : ""}>
+        {task.title}
+      </span>
+
+      {/* `&&`: show the badge only when task.done is true; otherwise show nothing.
+          Badge classes: rounded → slightly rounded corners
+          bg-green-100 → light green background   text-green-700 → dark green text
+          px-2 → 8px padding left and right       py-0.5 → 2px padding top and bottom
+          text-xs → extra-small text (12px) */}
+      {task.done && (
+        <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-green-700">
+          Done
+        </span>
+      )}
+    </li>
+  );
+}
+```
+
+**4. Replace** `app/page.tsx`
+
+**What we'll do:** Loop over the tasks array with `.map()` to create one `TaskItem` per task. If the array is empty, show a message instead.
+
+```tsx
+import TaskItem from "@/components/TaskItem";
+import { sampleTasks } from "@/lib/sample-tasks";
+
+export default function HomePage() {
+  const tasks = sampleTasks;
+
+  return (
+    <div>
+      <h1 className="mb-4 text-2xl font-bold">My Tasks</h1>
+
+      {/* Conditional rendering: show the empty message OR the list. */}
+      {tasks.length === 0 ? (
+        <p className="text-gray-500">No tasks yet. Enjoy your day! 🎉</p>
+      ) : (
+        <ul className="space-y-2">
+          {/* .map() turns each task object into a <TaskItem> element.
+              `key` must be unique and stable so React can tell the items apart. */}
+          {tasks.map((task) => (
+            <TaskItem key={task.id} task={task} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+```
+
+### ✅ Check it works
+
+- Two tasks are crossed out with a green "Done" badge, and one is not.
+- Temporarily change `const tasks = sampleTasks;` to `const tasks: Task[] = [];` (import the type). The empty message appears. Change it back afterward.
+
+### ⚠️ Common mistakes
+
+- **Missing `key`**: the browser console warns "Each child in a list should have a unique key prop."
+- **Putting `key` inside the child**: `key` goes on the element *returned by `map`* (`<TaskItem key=…>`), not on the `<li>` inside `TaskItem`.
+- **The `0 &&` trap**: `{tasks.length && <List />}` renders the number **0** when the list is empty. Use `tasks.length > 0 && …`.
+
+### ❓ Q&A
+
+**Q: Why does React need `key`?**
+A: When a list changes, React compares old and new items. Keys let it match "this is the same task as before" and only update what changed. Without good keys, React may reuse the wrong DOM element, mixing up input values, checkbox states, or animations.
+
+**Q: Why not use the array index as `key`?**
+A: If you delete item #0, every item's index shifts, so React thinks every item changed and can attach state to the wrong item. An index is only OK for static lists that never reorder.
+
+**Q: Is `key` available as a prop inside the component?**
+A: No. `key` is used by React itself and is **not** passed to your component. If you need the ID inside, pass it separately (we pass the whole `task`).
+
+**Q: `&&` vs. ternary: when should I use which?**
+A: Use `&&` for "show this or nothing". Use the ternary `a ? b : c` for "show this *or* that".
+
+**Q: Why put types in `lib/types.ts`?**
+A: Several components share the `Task` type. Keeping it in one place means one change updates everything, and TypeScript will flag every place that needs fixing.
+
+**Q: Can I use `if` statements in JSX?**
+A: Not directly inside `{ }`, but you can use `if` *before* the `return`, or move logic into a variable or helper function.
+
+### 🏋️ Exercise
+
+Show a count above the list, like `3 tasks (2 done)`. *Hint:* `tasks.filter(t => t.done).length`.
+
+---
+
+## Step 3 — State, events, and forms (`useState`)
+
+### 🎯 Goal
+
+Make the app **interactive**: add new tasks with a form and delete tasks with a button.
+
+### 📖 Concepts
+
+**State** is data that changes over time and should update the UI when it does.
+
+```tsx
+const [count, setCount] = useState(0);
+//      ↑ value  ↑ setter          ↑ initial value
+```
+
+- Calling the setter **re-renders** the component with the new value.
+- **Never mutate state directly** (`tasks.push(x)` ❌). Always create a **new** array or object:
+
+```tsx
+setTasks([...tasks, newTask]);                    // add
+setTasks(tasks.filter((t) => t.id !== id));       // remove
+setTasks(tasks.map((t) => (t.id === id ? { ...t, done: true } : t))); // update
+```
+
+- **Functional updates** (`setTasks(prev => …)`) use the latest value. Prefer them when the new state depends on the old one.
+
+**Events**: pass a function, don't call it.
+
+```tsx
+<button onClick={handleClick}>OK</button>          ✅
+<button onClick={() => remove(id)}>Delete</button> ✅ (arrow function to pass args)
+<button onClick={handleClick()}>OK</button>        ❌ (runs immediately on render)
+```
+
+**Controlled input**: React state is the single source of truth for an input's value.
+
+```tsx
+<input value={title} onChange={(e) => setTitle(e.target.value)} />
+```
+
+**`"use client"`**: Hooks like `useState` and event handlers like `onClick` only work in **Client Components**. Put `"use client"` at the **top of the file**. Everything that file imports also becomes client code.
+
+**Passing functions as props (callbacks)**: a child can ask its parent to change state by calling a function the parent passed down, like `onAdd` or `onDelete`.
+
+### 🛠 Build it
+
+**Plan for this step:** Add a form to type new tasks and a Delete button on each task. For the list to change on screen, it must live in **state**. You'll build three pieces:
+- `AddTaskForm`: the input and Add button
+- `TaskItem`: updated with a Delete button
+- `TaskApp`: a new component that owns the task list and the add/delete logic
+
+**1. Create** `components/AddTaskForm.tsx`
+
+**What we'll do:** Build a form with a text input and an Add button. The input is **controlled**: what you type is stored in state. On submit, the form calls `onAdd(title)` so the parent can add the task, then clears the input.
+
+```tsx
+// This file uses a hook (useState) and events (onSubmit), so it must be a Client Component.
+// "use client" must be the very first line of the file.
+"use client";
+
+import { useState } from "react";
+
+type AddTaskFormProps = {
+  // A function prop. The parent decides what happens when a task is added.
+  onAdd: (title: string) => void;
+};
+
+export default function AddTaskForm({ onAdd }: AddTaskFormProps) {
+  // `title` holds what the user has typed. Calling `setTitle` updates it and re-renders.
+  // useState("") means it starts as an empty string.
+  const [title, setTitle] = useState("");
+
+  // Runs when the form is submitted (clicking Add or pressing Enter).
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    // Stop the browser's default behavior, which is to reload the page.
+    event.preventDefault();
+    const trimmed = title.trim(); // remove spaces at the start and end
+    if (!trimmed) return; // ignore empty input
+    onAdd(trimmed); // tell the parent about the new task
+    setTitle(""); // clear the input
+  }
+
+  return (
+    // flex → children in a row   gap-2 → 8px gap between them   mb-4 → 16px margin below
+    <form onSubmit={handleSubmit} className="mb-4 flex gap-2">
+      {/* Controlled input: `value` comes from state, and `onChange`
+          updates the state on every keystroke.
+          flex-1 → grow to fill all the leftover space in the row
+          px-3 → 12px padding left/right   py-2 → 8px padding top/bottom */}
+      <input
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        placeholder="What needs to be done?"
+        className="flex-1 rounded-lg border px-3 py-2"
+      />
+      {/* The button is disabled while the input is empty.
+          bg-blue-600 → blue background   text-white → white text
+          disabled:opacity-50 → a "variant": the part after "disabled:" applies
+          ONLY while the button is disabled (50% see-through, so it looks faded). */}
+      <button
+        type="submit"
+        disabled={!title.trim()}
+        className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+      >
+        Add
+      </button>
+    </form>
+  );
+}
+```
+
+**2. Replace** `components/TaskItem.tsx`
+
+**What we'll do:** Add a Delete button. `TaskItem` doesn't own the list, so it can't remove itself. Instead, it calls `onDelete(task.id)`, a function passed down by the parent.
+
+```tsx
+import type { Task } from "@/lib/types";
+
+type TaskItemProps = {
+  task: Task;
+  onDelete: (id: string) => void; // called with the task's id when Delete is clicked
+};
+
+export default function TaskItem({ task, onDelete }: TaskItemProps) {
+  return (
+    <li className="flex items-center justify-between gap-2 rounded-lg border bg-white p-3 shadow-sm">
+      <span className={task.done ? "text-gray-400 line-through" : ""}>
+        {task.title}
+      </span>
+      <div className="flex items-center gap-2">
+        {task.done && (
+          <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-green-700">
+            Done
+          </span>
+        )}
+        {/* Wrap the call in an arrow function so it runs on click, not during render.
+            text-sm → small text (14px)   text-red-600 → red text
+            hover:underline → underline only while the mouse is over the button */}
+        <button
+          onClick={() => onDelete(task.id)}
+          className="text-sm text-red-600 hover:underline"
+        >
+          Delete
+        </button>
+      </div>
+    </li>
+  );
+}
+```
+
+**3. Create** `components/TaskApp.tsx`
+
+**What we'll do:** Create the "brain" of the page. It stores the task list in state and defines `addTask` and `deleteTask`, then passes those functions down to the form and the items as props.
+
+```tsx
+"use client";
+
+import { useState } from "react";
+import AddTaskForm from "@/components/AddTaskForm";
+import TaskItem from "@/components/TaskItem";
+import { sampleTasks } from "@/lib/sample-tasks";
+import type { Task } from "@/lib/types";
+
+export default function TaskApp() {
+  // The task list lives in state and starts with the sample tasks.
+  // <Task[]> tells TypeScript that this state is an array of tasks.
+  const [tasks, setTasks] = useState<Task[]>(sampleTasks);
+
+  function addTask(title: string) {
+    // crypto.randomUUID() creates a unique id (built into browsers).
+    const newTask: Task = { id: crypto.randomUUID(), title, done: false };
+    // Never change state directly (no tasks.push!). Make a NEW array instead:
+    // [...prev, newTask] copies the old tasks and adds the new one at the end.
+    // `prev` is the latest list, provided by React.
+    setTasks((prev) => [...prev, newTask]);
+  }
+
+  function deleteTask(id: string) {
+    // filter() returns a NEW array without the task that has this id.
+    setTasks((prev) => prev.filter((task) => task.id !== id));
+  }
+
+  return (
+    <div>
+      {/* Pass addTask down. The form calls it when submitted. */}
+      <AddTaskForm onAdd={addTask} />
+
+      {tasks.length === 0 ? (
+        <p className="text-gray-500">No tasks yet. Enjoy your day! 🎉</p>
+      ) : (
+        <ul className="space-y-2">
+          {/* Each TaskItem gets its task plus the deleteTask function. */}
+          {tasks.map((task) => (
+            <TaskItem key={task.id} task={task} onDelete={deleteTask} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+```
+
+**4. Replace** `app/page.tsx`
+
+**What we'll do:** Keep the page as a simple Server Component. It shows the heading and renders the interactive `TaskApp`.
+
+```tsx
+import TaskApp from "@/components/TaskApp";
+
+// Still a Server Component. Only TaskApp (and the files it imports) runs in the browser.
+export default function HomePage() {
+  return (
+    <div>
+      <h1 className="mb-4 text-2xl font-bold">My Tasks</h1>
+      <TaskApp />
+    </div>
+  );
+}
+```
+
+### ✅ Check it works
+
+- Type a task and press **Add** (or Enter). It appears at the bottom, and the input clears.
+- The **Add** button is disabled while the input is empty.
+- **Delete** removes a task.
+- Refresh the page. Your changes disappear (state lives in memory; we fix this in Step 5).
+
+### 🔍 How data flows
+
+```
+TaskApp  (owns: tasks state)
+├── AddTaskForm   (owns: title state)  ──onAdd(title)──▶ TaskApp.addTask
+└── TaskItem × N  (no state)           ──onDelete(id)──▶ TaskApp.deleteTask
+```
+
+Data flows **down** as props, and events flow **up** as callback calls. This is called **one-way data flow**.
+
+### ⚠️ Common mistakes
+
+- Forgetting `"use client"`, which causes the error *"useState only works in Client Components"*.
+- `onClick={onDelete(task.id)}`: calls delete during render, which deletes everything or loops. Use `() => onDelete(task.id)`.
+- Forgetting `event.preventDefault()`: the browser reloads the page on form submit.
+- Mutating state: `tasks.push(t); setTasks(tasks)` won't re-render, because it's the same array reference.
+- Reading state right after setting it: `setTitle("x"); console.log(title)` still logs the **old** value. The new value arrives on the next render.
+
+### ❓ Q&A
+
+**Q: Why doesn't `let count = 0; count++` work in a component?**
+A: A component function runs again on every render, so local variables reset to `0`. Changing a normal variable also doesn't tell React to re-render. `useState` gives you a value that **persists between renders** and a setter that **triggers a re-render**.
+
+**Q: Why must state be immutable?**
+A: React decides whether something changed by comparing references (`oldTasks === newTasks`). If you mutate the same array, the reference is the same, so React may skip the update. New arrays and objects also make bugs easier to track.
+
+**Q: When should I use `setX(prev => …)` instead of `setX(newValue)`?**
+A: Whenever the new value depends on the old value. React may **batch** several updates, and `prev` is guaranteed to be the latest. For example, calling `setCount(count + 1)` three times adds 1, but `setCount(c => c + 1)` three times adds 3.
+
+**Q: Controlled vs. uncontrolled inputs?**
+A: **Controlled**: React state holds the value (`value` + `onChange`). Easy to validate, reset, or disable a button as you type. **Uncontrolled**: the DOM holds the value, and you read it on submit (`FormData` or a ref). Step 10 uses uncontrolled inputs with Server Actions.
+
+**Q: Why is `TaskItem` using `onClick` without `"use client"`?**
+A: `"use client"` marks a **boundary**. `TaskApp` has it, so everything it imports (`TaskItem`, `AddTaskForm`) is bundled as client code too. You only need the directive at the **entry point** of client code. (`AddTaskForm` has it anyway because it uses hooks and could be imported from a Server Component someday.)
+
+**Q: What's the difference between a Server Component and a Client Component?**
+A:
+
+| | Server Component (default) | Client Component (`"use client"`) |
+|---|---|---|
+| Runs | On the server | On the server for the first HTML, then in the browser |
+| `useState`, `useEffect`, `onClick` | ❌ | ✅ |
+| `async`/`await` data directly | ✅ | ❌ (use hooks or libraries) |
+| Access secrets or the database | ✅ | ❌ |
+| JS sent to browser | None | Yes |
+
+**Rule of thumb:** keep components on the server by default, and add `"use client"` only where you need interactivity, as far down the tree as possible.
+
+**Q: Where does `crypto.randomUUID()` come from?**
+A: It's built into modern browsers and Node.js. It creates a random unique ID string, which is perfect for `key`.
+
+### 🏋️ Exercise
+
+Add a **"Clear all"** button below the list that removes all tasks. Then show a `window.confirm("Are you sure?")` before clearing.
+
+---
+
+## Step 4 — Lifting state up and derived state
+
+### 🎯 Goal
+
+Add a checkbox to mark tasks done, a filter bar (All / Active / Done), and a "tasks left" counter.
+
+### 📖 Concepts
+
+**Lifting state up**: when two components need the same data, move the state to their **closest common parent** and pass it down. `FilterBar` and the task list both need `filter`, so `TaskApp` owns it.
+
+**Derived state**: if a value can be **calculated** from existing state or props, **don't store it in state**. Compute it during render:
+
+```tsx
+const remaining = tasks.filter((t) => !t.done).length;  // ✅ derived
+// const [remaining, setRemaining] = useState(0);        // ❌ duplicate state that can drift out of sync
+```
+
+**Minimal state**: store only what you can't compute. Here that's `tasks` and `filter`. Everything else (`visibleTasks`, `remaining`) is derived.
+
+### 🛠 Build it
+
+**Plan for this step:** Add a checkbox to mark tasks as done, filter buttons (All / Active / Done), and a "tasks left" counter. The selected filter becomes a new piece of state in `TaskApp`. The visible list and the counter are **calculated** from state, not stored.
+
+**1. Replace** `lib/types.ts`
+
+**What we'll do:** Add a `Filter` type that allows only three values, so typos like `"activ"` are caught by TypeScript.
+
+```ts
+export type Task = {
+  id: string;
+  title: string;
+  done: boolean;
+};
+
+// A "union type": a Filter can only be one of these three strings.
+export type Filter = "all" | "active" | "done";
+```
+
+**2. Create** `components/FilterBar.tsx`
+
+**What we'll do:** Show three filter buttons and highlight the selected one. Clicking a button calls `onChange` with that filter. `FilterBar` has no state of its own; the parent owns `filter`.
+
+```tsx
+import type { Filter } from "@/lib/types";
+
+// The buttons to show, in order.
+const FILTERS: Filter[] = ["all", "active", "done"];
+
+type FilterBarProps = {
+  current: Filter; // the filter that is selected right now
+  onChange: (filter: Filter) => void; // called when a button is clicked
+};
+
+export default function FilterBar({ current, onChange }: FilterBarProps) {
+  return (
+    <div className="mb-4 flex gap-2">
+      {/* One button per filter. The selected one is blue; the others are gray.
+          The className is a template string (backticks), so we can mix fixed classes
+          with a ${...} part that changes:
+            rounded-full → pill shape   px-3 py-1 → padding   capitalize → "all" shows as "All"
+            bg-gray-200 → light gray background for unselected buttons */}
+      {FILTERS.map((filter) => (
+        <button
+          key={filter}
+          onClick={() => onChange(filter)}
+          className={`rounded-full px-3 py-1 text-sm capitalize ${
+            current === filter ? "bg-blue-600 text-white" : "bg-gray-200"
+          }`}
+        >
+          {filter}
+        </button>
+      ))}
+    </div>
+  );
+}
+```
+
+**3. Replace** `components/TaskItem.tsx`
+
+**What we'll do:** Replace the "Done" badge with a checkbox. Checking it calls `onToggle(task.id)`. Wrapping the checkbox and title in a `<label>` makes the title clickable too.
+
+```tsx
+import type { Task } from "@/lib/types";
+
+type TaskItemProps = {
+  task: Task;
+  onToggle: (id: string) => void; // called when the checkbox is clicked
+  onDelete: (id: string) => void; // called when Delete is clicked
+};
+
+export default function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
+  return (
+    <li className="flex items-center justify-between gap-2 rounded-lg border bg-white p-3 shadow-sm">
+      {/* Clicking anywhere in a <label> also clicks the checkbox inside it.
+          flex-1 → take the free space (pushing Delete to the right)
+          cursor-pointer → show the hand cursor on hover, so it looks clickable */}
+      <label className="flex flex-1 cursor-pointer items-center gap-2">
+        {/* Controlled checkbox: `checked` comes from the task data. */}
+        <input
+          type="checkbox"
+          checked={task.done}
+          onChange={() => onToggle(task.id)}
+        />
+        <span className={task.done ? "text-gray-400 line-through" : ""}>
+          {task.title}
+        </span>
+      </label>
+      <button
+        onClick={() => onDelete(task.id)}
+        className="text-sm text-red-600 hover:underline"
+      >
+        Delete
+      </button>
+    </li>
+  );
+}
+```
+
+**4. Replace** `components/TaskApp.tsx`
+
+**What we'll do:** Add `filter` state and a `toggleTask` function. Then compute two **derived values**: `visibleTasks` (tasks that match the filter) and `remaining` (the number of unfinished tasks). They're recalculated on every render, so they're always correct.
+
+```tsx
+"use client";
+
+import { useState } from "react";
+import AddTaskForm from "@/components/AddTaskForm";
+import FilterBar from "@/components/FilterBar";
+import TaskItem from "@/components/TaskItem";
+import { sampleTasks } from "@/lib/sample-tasks";
+import type { Filter, Task } from "@/lib/types";
+
+export default function TaskApp() {
+  // Two pieces of state: the tasks, and which filter is selected.
+  const [tasks, setTasks] = useState<Task[]>(sampleTasks);
+  const [filter, setFilter] = useState<Filter>("all");
+
+  // Derived values: calculated during render, never stored in state.
+  // Keep only the tasks that match the current filter.
+  const visibleTasks = tasks.filter((task) => {
+    if (filter === "active") return !task.done;
+    if (filter === "done") return task.done;
+    return true; // "all"
+  });
+  // Count the tasks that are not done.
+  const remaining = tasks.filter((task) => !task.done).length;
+
+  function addTask(title: string) {
+    const newTask: Task = { id: crypto.randomUUID(), title, done: false };
+    setTasks((prev) => [...prev, newTask]);
+  }
+
+  function toggleTask(id: string) {
+    // map() returns a NEW array. For the matching task, return a NEW object
+    // with `done` flipped ({ ...task } copies all its fields). Return other tasks unchanged.
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.id === id ? { ...task, done: !task.done } : task,
+      ),
+    );
+  }
+
+  function deleteTask(id: string) {
+    setTasks((prev) => prev.filter((task) => task.id !== id));
+  }
+
+  return (
+    <div>
+      <AddTaskForm onAdd={addTask} />
+      {/* setFilter has exactly the shape onChange expects, so pass it directly. */}
+      <FilterBar current={filter} onChange={setFilter} />
+
+      {/* Render visibleTasks (the filtered list), not tasks. */}
+      {visibleTasks.length === 0 ? (
+        <p className="text-gray-500">Nothing to show here.</p>
+      ) : (
+        <ul className="space-y-2">
+          {visibleTasks.map((task) => (
+            <TaskItem
+              key={task.id}
+              task={task}
+              onToggle={toggleTask}
+              onDelete={deleteTask}
+            />
+          ))}
+        </ul>
+      )}
+
+      {/* Use "task" or "tasks" depending on the count.
+          mt-4 → 16px margin above (mt = margin-top, mb = margin-bottom) */}
+      <p className="mt-4 text-sm text-gray-500">
+        {remaining} {remaining === 1 ? "task" : "tasks"} left
+      </p>
+    </div>
+  );
+}
+```
+
+### ✅ Check it works
+
+- Checking or unchecking a box crosses out the task and updates "X tasks left".
+- **Active** shows only unfinished tasks, **Done** shows only finished ones, and **All** shows everything.
+- Add a task while on "Done". It's added (you'll see it under "All" or "Active").
+
+### ⚠️ Common mistakes
+
+- Storing `visibleTasks` or `remaining` in state and trying to keep them in sync with `useEffect`. Just compute them.
+- Mutating inside `map`: `task.done = !task.done; return task;` ❌. Return a **new object**: `{ ...task, done: !task.done }` ✅.
+- Using `onClick` on a checkbox instead of `onChange` (React warns about a controlled checkbox without `onChange`).
+
+### ❓ Q&A
+
+**Q: What does "lifting state up" mean?**
+A: Moving state from a child to a parent so siblings can share it. The parent becomes the **single source of truth** and passes the value plus a setter or callback down.
+
+**Q: How do I decide where state should live?**
+A: Find every component that reads or changes it, then put the state in their **closest common ancestor**. If only one component uses it, keep it there (like `title` in `AddTaskForm`).
+
+**Q: Isn't filtering on every render slow?**
+A: Not for normal list sizes. Filtering 1,000 items takes well under a millisecond. Optimize only when you measure a problem (`useMemo` is the tool, covered later).
+
+**Q: What does `{ ...task, done: !task.done }` do?**
+A: The **spread operator** copies all fields of `task` into a new object, then overrides `done`. The original object is unchanged.
+
+**Q: Why can we pass `setFilter` directly to `onChange`?**
+A: `onChange` expects `(filter: Filter) => void`, and `setFilter` has exactly that shape. No wrapper function is needed.
+
+**Q: What's the difference between props and state?**
+A: **Props** come from the parent and are read-only in the child. **State** is owned by the component and changes over time. A parent's state often becomes a child's props.
+
+### 🏋️ Exercise
+
+Add a **"Clear completed"** button that deletes all done tasks. Show it only when at least one task is done.
+
+---
+
+## Step 5 — Side effects (`useEffect`) and localStorage
+
+### 🎯 Goal
+
+Save tasks in the browser's **localStorage** so they survive a page refresh, keep the **tab title** in sync, and sync tasks **between tabs**.
+
+### 📖 Concepts
+
+**Side effect**: anything that reaches *outside* React, such as the browser tab title, localStorage, timers, subscriptions, or network connections.
+
+**`useEffect`** runs code **after** React has rendered and updated the screen:
+
+```tsx
+useEffect(() => {
+  // effect: sync with an external system
+  return () => {
+    // cleanup (optional): undo the effect
+  };
+}, [dependencies]);
+```
+
+| Dependency array | When the effect runs |
+|---|---|
+| `[a, b]` | After the first render and whenever `a` or `b` changes |
+| `[]` | Once after the first render (mount) |
+| *(omitted)* | After **every** render (rarely what you want) |
+
+**Cleanup** runs before the effect re-runs and when the component is removed (unmounted). Use it to remove listeners, clear timers, or close connections.
+
+**The golden rule (from react.dev): "You Might Not Need an Effect."** Effects are for **synchronizing with external systems**. Don't use them to:
+- compute derived values (Step 4: compute during render), or
+- respond to user clicks (put that code in the event handler).
+
+**Lazy initial state**: `useState(loadTasks)` (passing the function itself, **not** `loadTasks()`) runs `loadTasks` **only on the first render**.
+
+**Why `ssr: false`?** Client Components still render on the **server** first to produce HTML. The server has no `localStorage`, so `loadTasks()` would crash there. `next/dynamic` with `ssr: false` tells Next.js to render `TaskApp` **only in the browser**.
+
+### 🛠 Build it
+
+**Plan for this step:** Save tasks in the browser's localStorage so they survive a refresh. You'll:
+1. Write small helper functions to load and save tasks.
+2. Make `TaskApp` render only in the browser, because the server has no localStorage.
+3. Add three effects to `TaskApp`: save tasks, update the tab title, and sync with other tabs.
+
+**1. Create** `lib/storage.ts`
+
+**What we'll do:** Write two helpers. `loadTasks` reads the saved tasks, or returns the sample tasks if nothing is saved or the saved data is broken. `saveTasks` writes the tasks. localStorage can only store strings, so we convert with JSON.
+
+```ts
+import { sampleTasks } from "./sample-tasks";
+import type { Task } from "./types";
+
+// The name our data is saved under in localStorage.
+export const STORAGE_KEY = "tasks";
+
+export function loadTasks(): Task[] {
+  // try/catch: if the saved text isn't valid JSON, fall back instead of crashing.
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY); // a string, or null if nothing is saved
+    // JSON.parse turns the saved text back into an array of tasks.
+    return saved ? (JSON.parse(saved) as Task[]) : sampleTasks;
+  } catch {
+    return sampleTasks;
+  }
+}
+
+export function saveTasks(tasks: Task[]) {
+  // JSON.stringify turns the array into text so localStorage can store it.
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+}
+```
+
+**2. Create** `components/ClientTaskApp.tsx`
+
+**What we'll do:** Make a small wrapper that loads `TaskApp` **only in the browser**. Without it, Next.js would also render `TaskApp` on the server, where `localStorage` doesn't exist, and it would crash.
+
+```tsx
+// `ssr: false` is only allowed inside a Client Component.
+"use client";
+
+import dynamic from "next/dynamic";
+
+// dynamic() loads a component lazily.
+// ssr: false = skip rendering on the server; render only in the browser.
+const ClientTaskApp = dynamic(() => import("@/components/TaskApp"), {
+  ssr: false,
+  // Shown while TaskApp's code is loading in the browser.
+  loading: () => <p className="text-gray-500">Loading tasks…</p>,
+});
+
+export default ClientTaskApp;
+```
+
+**3. Replace** `components/TaskApp.tsx`
+
+**What we'll do:** Load the first tasks from localStorage, then add three `useEffect`s for things that live outside React: saving to localStorage, the browser tab title, and listening for changes from other tabs.
+
+```tsx
+"use client";
+
+import { useEffect, useState } from "react";
+import AddTaskForm from "@/components/AddTaskForm";
+import FilterBar from "@/components/FilterBar";
+import TaskItem from "@/components/TaskItem";
+import { loadTasks, saveTasks, STORAGE_KEY } from "@/lib/storage";
+import type { Filter, Task } from "@/lib/types";
+
+export default function TaskApp() {
+  // Lazy initializer: pass the function itself (loadTasks), not loadTasks().
+  // React calls it only on the first render.
+  const [tasks, setTasks] = useState<Task[]>(loadTasks);
+  const [filter, setFilter] = useState<Filter>("all");
+
+  // Derived values: calculated during render, never stored in state.
+  const visibleTasks = tasks.filter((task) => {
+    if (filter === "active") return !task.done;
+    if (filter === "done") return task.done;
+    return true;
+  });
+  const remaining = tasks.filter((task) => !task.done).length;
+
+  // Effect 1: save to localStorage whenever tasks change.
+  // [tasks] is the dependency array: run again only when `tasks` changes.
+  useEffect(() => {
+    saveTasks(tasks);
+  }, [tasks]);
+
+  // Effect 2: keep the browser tab title in sync, e.g. "(2) Task Manager".
+  useEffect(() => {
+    document.title = `(${remaining}) Task Manager`;
+  }, [remaining]);
+
+  // Effect 3: subscribe to changes from other tabs, and clean up on unmount.
+  // [] = run only once, after the first render.
+  useEffect(() => {
+    // The browser fires a "storage" event when ANOTHER tab changes localStorage.
+    function handleStorage(event: StorageEvent) {
+      if (event.key === STORAGE_KEY) setTasks(loadTasks());
+    }
+    window.addEventListener("storage", handleStorage);
+    // Cleanup: React calls this when the component is removed, so the listener doesn't leak.
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  function addTask(title: string) {
+    const newTask: Task = { id: crypto.randomUUID(), title, done: false };
+    setTasks((prev) => [...prev, newTask]);
+  }
+
+  function toggleTask(id: string) {
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.id === id ? { ...task, done: !task.done } : task,
+      ),
+    );
+  }
+
+  function deleteTask(id: string) {
+    setTasks((prev) => prev.filter((task) => task.id !== id));
+  }
+
+  return (
+    <div>
+      <AddTaskForm onAdd={addTask} />
+      <FilterBar current={filter} onChange={setFilter} />
+
+      {visibleTasks.length === 0 ? (
+        <p className="text-gray-500">Nothing to show here.</p>
+      ) : (
+        <ul className="space-y-2">
+          {visibleTasks.map((task) => (
+            <TaskItem
+              key={task.id}
+              task={task}
+              onToggle={toggleTask}
+              onDelete={deleteTask}
+            />
+          ))}
+        </ul>
+      )}
+
+      <p className="mt-4 text-sm text-gray-500">
+        {remaining} {remaining === 1 ? "task" : "tasks"} left
+      </p>
+    </div>
+  );
+}
+```
+
+**4. Replace** `app/page.tsx`
+
+**What we'll do:** Render the browser-only wrapper instead of `TaskApp` directly.
+
+```tsx
+import ClientTaskApp from "@/components/ClientTaskApp";
+
+export default function HomePage() {
+  return (
+    <div>
+      <h1 className="mb-4 text-2xl font-bold">My Tasks</h1>
+      {/* The heading renders on the server; the task list loads in the browser. */}
+      <ClientTaskApp />
+    </div>
+  );
+}
+```
+
+### ✅ Check it works
+
+- Add a task and **refresh**. It's still there.
+- The browser tab title shows e.g. `(2) Task Manager` and updates as you check tasks.
+- Open the app in **two tabs**, then add a task in one. It appears in the other.
+- DevTools → **Application** → **Local Storage** → `http://localhost:3000` shows a `tasks` key with JSON.
+- To reset: delete the `tasks` key in DevTools, then refresh.
+
+### ⚠️ Common mistakes
+
+- **`localStorage is not defined`**: the code ran on the server. Only touch browser APIs in effects, event handlers, or components rendered with `ssr: false`.
+- **Missing dependencies**: an effect using `remaining` must list `[remaining]`. The ESLint `react-hooks/exhaustive-deps` rule warns you.
+- **Infinite loop**: an effect that sets state it depends on, e.g. `useEffect(() => setCount(count + 1), [count])`.
+- **`setState` directly inside an effect body**: the React ESLint rule `react-hooks/set-state-in-effect` flags this. Older tutorials load localStorage like `useEffect(() => setTasks(load()), [])`. Use a **lazy initializer** instead, as shown here.
+- **No cleanup**: adding an event listener without removing it causes duplicate listeners and memory leaks.
+- `useState(loadTasks())` (with parentheses) calls `loadTasks` on **every** render. Pass the function itself: `useState(loadTasks)`.
+
+### ❓ Q&A
+
+**Q: When does `useEffect` run?**
+A: **After** React commits the render to the screen. It never blocks painting. It re-runs only when a dependency changes (compared with `Object.is`).
+
+**Q: Why do my effects run twice in development?**
+A: React **Strict Mode** (on by default in Next.js dev) mounts, unmounts, and re-mounts components once to help you find missing cleanups. It does **not** happen in production. If double-running breaks your app, your effect is missing a cleanup.
+
+**Q: What is the cleanup function for?**
+A: Undoing what the effect did, like removing listeners, clearing `setInterval`, or closing sockets. React calls it before re-running the effect and when the component unmounts.
+
+**Q: When should I *not* use `useEffect`?**
+A: (1) Calculating values from props or state: do it during render. (2) Handling user actions: do it in the event handler. (3) Fetching data in Next.js: prefer Server Components (Step 9). (4) Resetting state when a prop changes: use a `key` instead.
+
+**Q: Why doesn't Effect 1 run in a loop when Effect 3 calls `setTasks`?**
+A: The `storage` event only fires in **other** tabs, not the tab that wrote the value. Saving in tab A triggers the event in tab B, which loads and saves the **same** data, and nothing fires back in A for an unchanged value.
+
+**Q: What does `dynamic(..., { ssr: false })` cost?**
+A: That part of the page isn't in the initial HTML, so users briefly see "Loading tasks…" and search engines don't see the tasks. That's fine for private, per-user data like this. For public content, render on the server (Step 9).
+
+**Q: What's the difference between `useEffect` and `useLayoutEffect`?**
+A: `useLayoutEffect` runs **before** the browser paints, so it blocks visual updates. Use it only to measure layout (like element sizes) and avoid flicker. Default to `useEffect`.
+
+### 🏋️ Exercise
+
+Save the **filter** to localStorage too, so it's remembered after refresh. *Hint:* a second storage key, a lazy initializer, and one more effect.
+
+---
+
+## Step 6 — `useReducer` and custom hooks
+
+### 🎯 Goal
+
+Move all task logic out of the component into a reusable `useTasks()` hook, powered by a **reducer**. The app looks and behaves exactly the same; the code is just cleaner.
+
+### 📖 Concepts
+
+**`useReducer`** is an alternative to `useState` for state with many kinds of updates:
+
+```tsx
+const [state, dispatch] = useReducer(reducer, initialArg, init?);
+dispatch({ type: "added", title: "Buy milk" });
+```
+
+- The **reducer** is a **pure function** `(state, action) => newState`. No side effects, no mutation, same input gives the same output.
+- **Actions** describe *what happened* (`"added"`, `"toggled"`), not *how* to change state.
+- Benefits: all update logic is in one place, easy to test without React, and readable.
+
+**Custom hooks**: functions whose name starts with **`use`** and that call other hooks. They let you **reuse stateful logic** (not state itself: each call gets its own state).
+
+**Rules of Hooks:**
+1. Only call hooks at the **top level**, never inside `if`, loops, or nested functions.
+2. Only call hooks from **React components or other hooks**.
+
+React relies on hooks being called in the **same order** every render.
+
+### 🛠 Build it
+
+**Plan for this step:** Clean up the code without changing what the app does (this is called **refactoring**). All the ways tasks can change move into one **reducer** function, and the task state plus its effects move into a custom hook, `useTasks()`. `TaskApp` becomes much shorter.
+
+**1. Create** `lib/tasks-reducer.ts`
+
+**What we'll do:** Write a pure function that takes the current tasks and an **action** (a description of what happened) and returns the new tasks. All four kinds of change are in one place.
+
+```ts
+import type { Task } from "./types";
+
+// Every action has a `type` saying what happened, plus the data it needs.
+// The `|` means "one of these shapes".
+export type TaskAction =
+  | { type: "added"; title: string }
+  | { type: "toggled"; id: string }
+  | { type: "deleted"; id: string }
+  | { type: "replaced"; tasks: Task[] };
+
+// A reducer: (current state, action) => new state.
+// It must be "pure": no side effects, no changing the old array, always return a new value.
+export function tasksReducer(tasks: Task[], action: TaskAction): Task[] {
+  switch (action.type) {
+    case "added":
+      return [...tasks, { id: crypto.randomUUID(), title: action.title, done: false }];
+    case "toggled":
+      return tasks.map((task) =>
+        task.id === action.id ? { ...task, done: !task.done } : task,
+      );
+    case "deleted":
+      return tasks.filter((task) => task.id !== action.id);
+    case "replaced":
+      // Swap in a whole new list (used when another tab changes the tasks).
+      return action.tasks;
+  }
+}
+```
+
+**2. Create** `hooks/useTasks.ts`
+
+**What we'll do:** Create a `hooks` folder at the project root. In it, write a custom hook that owns the task state (using `useReducer`), saves to localStorage, syncs with other tabs, and returns the tasks plus simple functions. Any component can now call `useTasks()`.
+
+```ts
+"use client";
+
+import { useEffect, useReducer } from "react";
+import { loadTasks, saveTasks, STORAGE_KEY } from "@/lib/storage";
+import { tasksReducer } from "@/lib/tasks-reducer";
+
+// A custom hook is a function whose name starts with "use" and that calls other hooks.
+export function useTasks() {
+  // useReducer(reducer, initialArg, init) returns the state and a `dispatch` function.
+  // The 3rd argument is a lazy initializer, just like useState(loadTasks).
+  const [tasks, dispatch] = useReducer(tasksReducer, undefined, loadTasks);
+
+  // Save whenever tasks change (moved here from TaskApp).
+  useEffect(() => {
+    saveTasks(tasks);
+  }, [tasks]);
+
+  // Sync with other tabs (moved here from TaskApp).
+  useEffect(() => {
+    function handleStorage(event: StorageEvent) {
+      if (event.key === STORAGE_KEY) {
+        dispatch({ type: "replaced", tasks: loadTasks() });
+      }
+    }
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  // Components get simple functions, so they don't need to know about actions.
+  // dispatch(action) sends the action to the reducer, and React re-renders with the result.
+  return {
+    tasks,
+    addTask: (title: string) => dispatch({ type: "added", title }),
+    toggleTask: (id: string) => dispatch({ type: "toggled", id }),
+    deleteTask: (id: string) => dispatch({ type: "deleted", id }),
+  };
+}
+```
+
+**3. Replace** `components/TaskApp.tsx`
+
+**What we'll do:** Replace all the old task logic with one line: `useTasks()`. The component now focuses only on the UI: filtering, the tab title, and rendering.
+
+```tsx
+"use client";
+
+import { useEffect, useState } from "react";
+import AddTaskForm from "@/components/AddTaskForm";
+import FilterBar from "@/components/FilterBar";
+import TaskItem from "@/components/TaskItem";
+import { useTasks } from "@/hooks/useTasks";
+import type { Filter } from "@/lib/types";
+
+export default function TaskApp() {
+  // Everything about tasks now comes from the custom hook.
+  const { tasks, addTask, toggleTask, deleteTask } = useTasks();
+  // The filter is only used by this component, so its state stays here.
+  const [filter, setFilter] = useState<Filter>("all");
+
+  const visibleTasks = tasks.filter((task) => {
+    if (filter === "active") return !task.done;
+    if (filter === "done") return task.done;
+    return true;
+  });
+  const remaining = tasks.filter((task) => !task.done).length;
+
+  useEffect(() => {
+    document.title = `(${remaining}) Task Manager`;
+  }, [remaining]);
+
+  return (
+    <div>
+      <AddTaskForm onAdd={addTask} />
+      <FilterBar current={filter} onChange={setFilter} />
+
+      {visibleTasks.length === 0 ? (
+        <p className="text-gray-500">Nothing to show here.</p>
+      ) : (
+        <ul className="space-y-2">
+          {visibleTasks.map((task) => (
+            <TaskItem
+              key={task.id}
+              task={task}
+              onToggle={toggleTask}
+              onDelete={deleteTask}
+            />
+          ))}
+        </ul>
+      )}
+
+      <p className="mt-4 text-sm text-gray-500">
+        {remaining} {remaining === 1 ? "task" : "tasks"} left
+      </p>
+    </div>
+  );
+}
+```
+
+### ✅ Check it works
+
+Everything from Steps 3–5 still works: adding, toggling, deleting, filtering, persistence, and tab sync. **Refactoring means the behavior stays the same.**
+
+### ⚠️ Common mistakes
+
+- Mutating inside the reducer (`tasks.push(...)`). Reducers must return new values.
+- Side effects inside the reducer (calling `localStorage` or `fetch`). Keep those in effects or event handlers.
+- Naming a hook without `use` (`getTasks()`). The lint rules and React won't treat it as a hook.
+- Calling a hook conditionally: `if (x) useTasks()` ❌.
+- Forgetting a `case`. TypeScript helps here: because `TaskAction` is a union, `action.title` only exists in the `"added"` case.
+
+### ❓ Q&A
+
+**Q: When should I use `useReducer` instead of `useState`?**
+A: Use `useState` for simple, independent values (a string, a boolean). Use `useReducer` when there are **many ways to update** the same state, when updates depend on each other, or when you want to **test** the logic separately. Both are equally "correct".
+
+**Q: Why must reducers be pure?**
+A: React may call them more than once (for example in Strict Mode) and expects the same result every time. Pure functions are predictable and easy to test: `tasksReducer([], { type: "added", title: "x" })` needs no React at all.
+
+**Q: If two components call `useTasks()`, do they share the same tasks?**
+A: **No.** Each call has its **own** state. Custom hooks share *logic*, not *state*. (Here both would load from the same localStorage, but in-memory updates aren't shared. To share state, use Context (Step 7) or a store library.)
+
+**Q: Why do hooks have to be called in the same order?**
+A: React stores hook values in a list per component and matches them by **call order**. If a hook is skipped on one render, every later hook would read the wrong value.
+
+**Q: What is `TaskAction` in TypeScript?**
+A: A **discriminated union**: several object shapes that share a `type` field. Checking `action.type` narrows the type, so TypeScript knows which other fields exist.
+
+**Q: What is a "dispatch"?**
+A: The function that sends an action to the reducer. React calls `reducer(currentState, action)` and re-renders with the result. `dispatch` is stable (the same function every render).
+
+### 🏋️ Exercise
+
+Add an `"edited"` action (`{ type: "edited"; id: string; title: string }`) and an `editTask(id, title)` function in the hook. You'll use it in the next exercise.
+
+---
+
+## Step 7 — Context (`useContext`) for a theme
+
+### 🎯 Goal
+
+Add a light/dark **theme toggle** that any component can read without passing props through every level.
+
+### 📖 Concepts
+
+**Prop drilling**: passing a prop through many components that don't use it, just to reach a deep child. It's tedious and fragile.
+
+**Context** lets a parent provide a value that **any descendant** can read directly:
+
+```tsx
+const ThemeContext = createContext<Value | null>(null);    // 1. create
+<ThemeContext value={...}>{children}</ThemeContext>         // 2. provide (React 19 syntax)
+const value = useContext(ThemeContext);                     // 3. consume (any depth)
+```
+
+When the provided value changes, **every component that reads it re-renders**.
+
+A common pattern is to wrap `useContext` in a custom hook (`useTheme()`) that throws a clear error if used outside the provider.
+
+**Server and client composition**: `layout.tsx` is a Server Component, but it can render the `ThemeProvider` Client Component and pass Server Components into it as `children`. Those children **stay Server Components**.
+
+### 🛠 Build it
+
+**Plan for this step:** Add a light/dark theme. You'll create a **Context** that holds the theme and a toggle function, wrap the app in its provider in the layout, and add a toggle button that reads the context. Then you'll add `dark:` styles to the existing components.
+
+**1. Replace** `app/globals.css`
+
+**What we'll do:** Tell Tailwind that `dark:` classes should apply when a parent element has the `dark` class. By default, Tailwind follows the operating system's setting instead, and we want a button to control it.
+
+```css
+/* Load Tailwind CSS. */
+@import "tailwindcss";
+
+/* Make `dark:` classes apply when a parent element has the "dark" class. */
+@custom-variant dark (&:where(.dark, .dark *));
+```
+
+**2. Create** `context/ThemeContext.tsx`
+
+**What we'll do:** Create a `context` folder at the project root. This file contains three things: the context itself, a `ThemeProvider` component that stores the theme in state and shares it, and a `useTheme()` hook for reading it safely.
+
+```tsx
+// Context and state only work in Client Components.
+"use client";
+
+import { createContext, useContext, useState } from "react";
+
+type Theme = "light" | "dark";
+
+// What the context shares: the current theme and a function to switch it.
+type ThemeContextValue = {
+  theme: Theme;
+  toggleTheme: () => void;
+};
+
+// 1. Create the context. `null` is the default, used if there's no provider above.
+const ThemeContext = createContext<ThemeContextValue | null>(null);
+
+// 2. The provider: holds the state and shares it with every component inside it.
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const [theme, setTheme] = useState<Theme>("light");
+
+  function toggleTheme() {
+    setTheme((prev) => (prev === "light" ? "dark" : "light"));
+  }
+
+  return (
+    // In React 19, the context itself works as the provider.
+    // Everything inside can read `value` with useContext.
+    <ThemeContext value={{ theme, toggleTheme }}>
+      {/* Add the "dark" class so Tailwind's dark: styles turn on. */}
+      <div className={theme === "dark" ? "dark" : ""}>
+        {/* The page background and text color moved here from <body>.
+            dark:bg-gray-900 → near-black background, but ONLY in dark mode
+            dark:text-gray-100 → near-white text, but ONLY in dark mode
+            Pattern: normal class for light mode + dark: version for dark mode. */}
+        <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100">
+          {children}
+        </div>
+      </div>
+    </ThemeContext>
+  );
+}
+
+// 3. A custom hook for reading the context.
+export function useTheme() {
+  const context = useContext(ThemeContext);
+  // If there's no provider above, show a clear error instead of a confusing crash.
+  if (!context) {
+    throw new Error("useTheme must be used inside <ThemeProvider>");
+  }
+  return context;
+}
+```
+
+**3. Create** `components/ThemeToggle.tsx`
+
+**What we'll do:** Make a button that reads the theme from context and switches it. It doesn't need any props.
+
+```tsx
+"use client";
+
+import { useTheme } from "@/context/ThemeContext";
+
+export default function ThemeToggle() {
+  // Read the shared values directly from context; no props needed.
+  const { theme, toggleTheme } = useTheme();
+
+  return (
+    // border → thin border   dark:border-gray-600 → a softer gray border in dark mode
+    <button
+      onClick={toggleTheme}
+      className="rounded-lg border px-3 py-1 text-sm dark:border-gray-600"
+    >
+      {/* Show the theme you'll switch TO. */}
+      {theme === "light" ? "🌙 Dark" : "☀️ Light"}
+    </button>
+  );
+}
+```
+
+**4. Replace** `app/layout.tsx`
+
+**What we'll do:** Wrap everything in `ThemeProvider` so any component can use the theme, and show the toggle button at the top of every page.
+
+```tsx
+import type { Metadata } from "next";
+import ThemeToggle from "@/components/ThemeToggle";
+import { ThemeProvider } from "@/context/ThemeContext";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Task Manager",
+  description: "Learning React step by step",
+};
+
+// The layout is still a Server Component. It can render Client Components
+// (ThemeProvider, ThemeToggle), and the pages passed as `children` stay Server Components.
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en">
+      <body>
+        {/* Everything inside ThemeProvider can call useTheme(). */}
+        <ThemeProvider>
+          <main className="mx-auto max-w-xl p-6">
+            <div className="mb-4 flex justify-end">
+              <ThemeToggle />
+            </div>
+            {children}
+          </main>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+**5. Replace** `components/TaskItem.tsx`
+
+**What we'll do:** Same as Step 4; only the `<li>` gets `dark:` classes so the card turns dark.
+
+```tsx
+import type { Task } from "@/lib/types";
+
+type TaskItemProps = {
+  task: Task;
+  onToggle: (id: string) => void;
+  onDelete: (id: string) => void;
+};
+
+export default function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
+  return (
+    // dark:... classes apply only when a parent has the "dark" class.
+    // dark:border-gray-700 → darker border   dark:bg-gray-800 → dark gray card
+    <li className="flex items-center justify-between gap-2 rounded-lg border bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+      <label className="flex flex-1 cursor-pointer items-center gap-2">
+        <input
+          type="checkbox"
+          checked={task.done}
+          onChange={() => onToggle(task.id)}
+        />
+        <span className={task.done ? "text-gray-400 line-through" : ""}>
+          {task.title}
+        </span>
+      </label>
+      <button
+        onClick={() => onDelete(task.id)}
+        className="text-sm text-red-600 hover:underline"
+      >
+        Delete
+      </button>
+    </li>
+  );
+}
+```
+
+**6. Replace** `components/AddTaskForm.tsx`
+
+**What we'll do:** Same as Step 3; only the `<input>` gets `dark:` classes.
+
+```tsx
+"use client";
+
+import { useState } from "react";
+
+type AddTaskFormProps = {
+  onAdd: (title: string) => void;
+};
+
+export default function AddTaskForm({ onAdd }: AddTaskFormProps) {
+  const [title, setTitle] = useState("");
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    onAdd(trimmed);
+    setTitle("");
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mb-4 flex gap-2">
+      {/* New: dark:border-gray-600 dark:bg-gray-800 */}
+      <input
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        placeholder="What needs to be done?"
+        className="flex-1 rounded-lg border px-3 py-2 dark:border-gray-600 dark:bg-gray-800"
+      />
+      <button
+        type="submit"
+        disabled={!title.trim()}
+        className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+      >
+        Add
+      </button>
+    </form>
+  );
+}
+```
+
+**7. Replace** `components/FilterBar.tsx`
+
+**What we'll do:** Same as Step 4; only the unselected buttons get a `dark:` background.
+
+```tsx
+import type { Filter } from "@/lib/types";
+
+const FILTERS: Filter[] = ["all", "active", "done"];
+
+type FilterBarProps = {
+  current: Filter;
+  onChange: (filter: Filter) => void;
+};
+
+export default function FilterBar({ current, onChange }: FilterBarProps) {
+  return (
+    <div className="mb-4 flex gap-2">
+      {/* New: dark:bg-gray-700 on the unselected buttons. */}
+      {FILTERS.map((filter) => (
+        <button
+          key={filter}
+          onClick={() => onChange(filter)}
+          className={`rounded-full px-3 py-1 text-sm capitalize ${
+            current === filter ? "bg-blue-600 text-white" : "bg-gray-200 dark:bg-gray-700"
+          }`}
+        >
+          {filter}
+        </button>
+      ))}
+    </div>
+  );
+}
+```
+
+### ✅ Check it works
+
+- Click **🌙 Dark**. The whole app turns dark, including task cards, the input, and filter buttons.
+- Click **☀️ Light** to switch back.
+- Refresh. The theme resets to light (that's the exercise).
+
+### 🔍 How it works
+
+```
+RootLayout (Server)
+└── ThemeProvider (Client)  ← owns `theme` state, provides { theme, toggleTheme }
+    └── <main>
+        ├── ThemeToggle (Client)  ← useTheme() reads context directly, with no props
+        └── {children} = HomePage (still a Server Component!)
+```
+
+### ⚠️ Common mistakes
+
+- Using `useContext` **outside** the provider, which returns the default (`null`). Our `useTheme()` throws a helpful error instead.
+- Putting `createContext` in a Server Component file, which fails. Context only works in Client Components (`"use client"`).
+- Using context for **everything**. Every consumer re-renders when the value changes, so use it for low-frequency, app-wide values (theme, current user, language), not rapidly changing data.
+
+### ❓ Q&A
+
+**Q: What problem does Context solve?**
+A: **Prop drilling.** Without it, `theme` would have to pass through `layout → page → TaskApp → TaskItem` even though only the leaves need it.
+
+**Q: Is Context a state management library?**
+A: No. Context only **delivers** a value down the tree. The state still lives in `useState` or `useReducer` inside the provider. "Context + useReducer" is a common lightweight global-state pattern. Libraries like Zustand add performance features (subscribing to just a slice).
+
+**Q: Why `<ThemeContext value={…}>` and not `<ThemeContext.Provider value={…}>`?**
+A: React 19 lets you render the context itself as the provider. `.Provider` still works but is the older style, and you'll see it in older tutorials.
+
+**Q: If `ThemeProvider` is a Client Component, does the whole app become client-side?**
+A: **No.** Components passed as `children` are rendered by their *parent* (the Server Component layout), so they stay Server Components. A client boundary only affects components **imported** by the client file.
+
+**Q: Why throw an error in `useTheme`?**
+A: It turns a confusing bug ("cannot read property theme of null") into a clear message telling you exactly what's wrong.
+
+**Q: When does a component re-render?**
+A: When (1) its **state** changes, (2) its **parent** re-renders, or (3) a **context** it reads changes.
+
+### 🏋️ Exercise
+
+1. Show the current theme name on the **About** page. *Hint:* `app/about/page.tsx` is a Server Component, so create a small Client Component (for example `CurrentTheme.tsx`) that calls `useTheme()`, and render it from the About page.
+2. **Bonus:** add a third theme, `"system"`, that follows the operating system setting. *Hint:* `window.matchMedia("(prefers-color-scheme: dark)")`.
+
+---
+
+## Step 8 — Routing: pages, links, layouts, dynamic routes
+
+### 🎯 Goal
+
+Add a **nav bar**, an **About** page, and a **task detail** page at `/tasks/<id>`. Each task title becomes a link.
+
+### 📖 Concepts
+
+**File-based routing**: folders inside `app/` become URL segments, and `page.tsx` makes a segment publicly visitable:
+
+| File | URL |
+|---|---|
+| `app/page.tsx` | `/` |
+| `app/about/page.tsx` | `/about` |
+| `app/tasks/[id]/page.tsx` | `/tasks/1`, `/tasks/abc`, … |
+
+**Dynamic segments**: square brackets `[id]` match any value. The page receives it in `params`. In Next.js 15+, **`params` is a Promise**, so you must `await` it:
+
+```tsx
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+}
+```
+
+**`<Link>`**: use it instead of `<a>` for internal navigation. It switches pages **without a full reload** and **prefetches** pages in the background.
+
+**Layouts**: `layout.tsx` wraps all pages below it and **stays mounted** while you navigate, so the nav bar and theme state persist.
+
+**Special files**: `loading.tsx` shows instantly while a route segment loads (it's a Suspense boundary). You'll use more special files in Step 9.
+
+**`usePathname()`**: a client hook that returns the current URL path, used to highlight the active link.
+
+**Cache Components and `<Suspense>`**: with `cacheComponents: true`, Next.js **prerenders** as much as possible. Anything that depends on the **request URL** (like `await params` on a dynamic route, or `usePathname()` there) needs a `<Suspense>` fallback (or `loading.tsx`), so Next.js can show the static parts instantly and stream the rest. If you forget, the build tells you exactly what to wrap.
+
+### 🛠 Build it
+
+**Plan for this step:** Add more pages and navigation:
+- a nav bar that highlights the current page
+- an **About** page at `/about`
+- a **detail page** for each task at `/tasks/<id>`, with each task title becoming a link
+
+**1. Create** `components/NavLinks.tsx`
+
+**What we'll do:** Show the navigation links and highlight the one for the current page. Reading the current URL needs the browser, so this is a small Client Component.
+
+```tsx
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+// `export type` lets NavBar reuse this type.
+export type NavLink = { href: string; label: string };
+
+export default function NavLinks({ links }: { links: NavLink[] }) {
+  // The current URL path, e.g. "/" or "/about".
+  const pathname = usePathname();
+
+  return (
+    <div className="flex gap-4">
+      {/* <Link> navigates without a full page reload.
+          The link for the current page is blue and bold.
+          font-semibold → slightly less heavy than font-bold
+          hover:text-gray-900 → darker text on mouse-over
+          dark:hover:text-gray-100 → variants can be stacked: dark mode AND hover */}
+      {links.map((link) => (
+        <Link
+          key={link.href}
+          href={link.href}
+          className={
+            pathname === link.href
+              ? "font-semibold text-blue-600"
+              : "text-gray-500 hover:text-gray-900 dark:hover:text-gray-100"
+          }
+        >
+          {link.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+```
+
+**2. Create** `components/NavBar.tsx`
+
+**What we'll do:** Build the nav bar as a Server Component. It shows `NavLinks` and the theme button. `NavLinks` reads the URL, so we wrap it in `<Suspense>` with plain links as a fallback. On dynamic pages, Next.js needs this so it can show the page instantly.
+
+```tsx
+import Link from "next/link";
+import { Suspense } from "react";
+import NavLinks, { type NavLink } from "@/components/NavLinks";
+import ThemeToggle from "@/components/ThemeToggle";
+
+// The pages in the nav bar. Add a line here to add a link.
+const LINKS: NavLink[] = [
+  { href: "/", label: "My Tasks" },
+  { href: "/about", label: "About" },
+];
+
+export default function NavBar() {
+  return (
+    // border-b → a border on the bottom edge only (b = bottom; also t, l, r)
+    // pb-3 → 12px padding at the bottom, so the line isn't touching the links
+    // justify-between → links on the left, theme button on the right
+    <nav className="mb-6 flex items-center justify-between border-b pb-3 dark:border-gray-700">
+      {/* usePathname() reads the URL, so it needs a Suspense fallback on dynamic routes.
+          The fallback is the same links without highlighting. */}
+      <Suspense
+        fallback={
+          <div className="flex gap-4 text-gray-500">
+            {LINKS.map((link) => (
+              <Link key={link.href} href={link.href}>
+                {link.label}
+              </Link>
+            ))}
+          </div>
+        }
+      >
+        <NavLinks links={LINKS} />
+      </Suspense>
+      <ThemeToggle />
+    </nav>
+  );
+}
+```
+
+**3. Replace** `app/layout.tsx`
+
+**What we'll do:** Replace the standalone toggle button with the new `NavBar`, which includes the toggle. Because it's in the layout, the nav bar appears on every page.
+
+```tsx
+import type { Metadata } from "next";
+import NavBar from "@/components/NavBar";
+import { ThemeProvider } from "@/context/ThemeContext";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Task Manager",
+  description: "Learning React step by step",
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en">
+      <body>
+        <ThemeProvider>
+          <main className="mx-auto max-w-xl p-6">
+            {/* The layout stays on screen while you navigate, so the nav bar and theme persist. */}
+            <NavBar />
+            {children}
+          </main>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+**4. Create** `app/about/page.tsx`
+
+**What we'll do:** Create a new page. The folder name `about` becomes the URL `/about`, and `page.tsx` is what it shows.
+
+```tsx
+import type { Metadata } from "next";
+
+// Each page can set its own browser tab title.
+export const metadata: Metadata = {
+  title: "About | Task Manager",
+};
+
+export default function AboutPage() {
+  return (
+    <div className="space-y-2">
+      <h1 className="text-2xl font-bold">About</h1>
+      <p>This Task Manager is built step by step to learn React with Next.js.</p>
+    </div>
+  );
+}
+```
+
+**5. Create** `components/TaskDetail.tsx`
+
+**What we'll do:** Show one task's details. The component receives the task `id`, finds the matching task with `useTasks()`, and lets you mark it done or not done. If no task matches, it shows "Task not found."
+
+```tsx
+"use client";
+
+import Link from "next/link";
+import { useTasks } from "@/hooks/useTasks";
+
+export default function TaskDetail({ id }: { id: string }) {
+  // Reuse the custom hook from Step 6 to read and update tasks.
+  const { tasks, toggleTask } = useTasks();
+  // find() returns the first matching task, or undefined if there isn't one.
+  const task = tasks.find((t) => t.id === id);
+
+  // Early return: if no task matches, show a message and stop here.
+  if (!task) {
+    return (
+      <div className="space-y-2">
+        <p>Task not found.</p>
+        <Link href="/" className="text-blue-600 hover:underline">
+          ← Back to tasks
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    // space-y-4 → 16px of vertical space between each child
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">{task.title}</h1>
+      <p>
+        Status: <strong>{task.done ? "Done ✅" : "Not done yet"}</strong>
+      </p>
+      <button
+        onClick={() => toggleTask(task.id)}
+        className="rounded-lg bg-blue-600 px-4 py-2 text-white"
+      >
+        Mark as {task.done ? "not done" : "done"}
+      </button>
+      <p>
+        <Link href="/" className="text-blue-600 hover:underline">
+          ← Back to tasks
+        </Link>
+      </p>
+    </div>
+  );
+}
+```
+
+**6. Create** `components/ClientTaskDetail.tsx`
+
+**What we'll do:** Same idea as `ClientTaskApp` in Step 5. `TaskDetail` reads localStorage, so it must render only in the browser.
+
+```tsx
+"use client";
+
+import dynamic from "next/dynamic";
+
+// Render TaskDetail only in the browser, because it uses localStorage.
+const ClientTaskDetail = dynamic(() => import("@/components/TaskDetail"), {
+  ssr: false,
+  loading: () => <p className="text-gray-500">Loading task…</p>,
+});
+
+export default ClientTaskDetail;
+```
+
+**7. Create** `app/tasks/[id]/page.tsx`
+
+**What we'll do:** Create a **dynamic route**. The folder is literally named `[id]`, with square brackets, so it matches any value: `/tasks/1`, `/tasks/abc`, and so on. The page reads the `id` from the URL and passes it to `ClientTaskDetail`.
+
+```tsx
+import ClientTaskDetail from "@/components/ClientTaskDetail";
+
+// `async` lets us use `await` inside this Server Component.
+export default async function TaskPage({
+  params,
+}: {
+  // params holds the URL values. It's a Promise in Next.js 15+, so we must await it.
+  params: Promise<{ id: string }>;
+}) {
+  // For /tasks/abc, id is "abc".
+  const { id } = await params;
+  return <ClientTaskDetail id={id} />;
+}
+```
+
+**8. Create** `app/tasks/[id]/loading.tsx`
+
+**What we'll do:** Add a loading screen for the detail page. `loading.tsx` is a special file name: Next.js shows it instantly while the page is getting ready. It's required here because the page waits for `params`.
+
+```tsx
+// Next.js shows this automatically while app/tasks/[id]/page.tsx is loading.
+export default function Loading() {
+  return <p className="text-gray-500">Loading task…</p>;
+}
+```
+
+**9. Replace** `components/TaskItem.tsx`
+
+**What we'll do:** Turn each task title into a link to its detail page.
+
+```tsx
+import Link from "next/link";
+import type { Task } from "@/lib/types";
+
+type TaskItemProps = {
+  task: Task;
+  onToggle: (id: string) => void;
+  onDelete: (id: string) => void;
+};
+
+export default function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
+  return (
+    <li className="flex items-center justify-between gap-2 rounded-lg border bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+      <label className="flex flex-1 cursor-pointer items-center gap-2">
+        <input
+          type="checkbox"
+          checked={task.done}
+          onChange={() => onToggle(task.id)}
+        />
+        {/* The title is now a link. The backticks build the URL, e.g. /tasks/1. */}
+        <Link
+          href={`/tasks/${task.id}`}
+          className={task.done ? "text-gray-400 line-through" : "hover:underline"}
+        >
+          {task.title}
+        </Link>
+      </label>
+      <button
+        onClick={() => onDelete(task.id)}
+        className="text-sm text-red-600 hover:underline"
+      >
+        Delete
+      </button>
+    </li>
+  );
+}
+```
+
+`ThemeToggle.tsx` is unchanged. It's now rendered inside `NavBar` instead of directly in the layout.
+
+### ✅ Check it works
+
+- The nav bar shows **My Tasks** and **About**. The current page's link is blue and bold.
+- Navigating between pages is instant (no white flash), and the **theme stays** because the layout doesn't re-mount.
+- Click a task title to open `/tasks/<id>`, where you can mark it done or not done, then go back.
+- Visit `/tasks/does-not-exist` to see "Task not found."
+- Run `npm run build`. The output lists `/`, `/about`, and `/tasks/[id]`.
+
+### ⚠️ Common mistakes
+
+- Forgetting `await params`. In Next.js 15+, it's a Promise, so `params.id` is `undefined` (TypeScript will complain).
+- Using `<a href="/about">` for internal links, which causes a full page reload and loses client state. Use `<Link>`.
+- Importing `useRouter` from `next/router` (old Pages Router). In the App Router, it's **`next/navigation`**.
+- A build error saying request data (like `params` or `usePathname()`) was accessed **outside of `<Suspense>`**: add `loading.tsx`, or wrap the part that reads request data in `<Suspense>`. The error message lists the fixes.
+
+### ❓ Q&A
+
+**Q: What's the difference between `page.tsx` and `layout.tsx`?**
+A: `page.tsx` is the **unique content** of a route. `layout.tsx` is **shared UI** that wraps pages below it, persists across navigation, and doesn't re-render when you move between its child pages.
+
+**Q: Why is `params` a Promise?**
+A: So Next.js can start rendering the static parts of a page **before** the dynamic values are known, and stream the rest. Awaiting it marks exactly where the page depends on the request.
+
+**Q: Why did we split `NavBar` (server) and `NavLinks` (client)?**
+A: Only the active-link logic needs the browser (`usePathname`). Keeping `NavBar` on the server means less JavaScript, and lets us wrap only the URL-dependent part in `<Suspense>`. **Push `"use client"` as far down the tree as possible.**
+
+**Q: What does `<Link>` prefetching do?**
+A: When a link becomes visible, Next.js loads that page's code and static parts in the background, so the click feels instant.
+
+**Q: How do I navigate in code (after a form submit, say)?**
+A: In a Client Component, use `const router = useRouter()` from `next/navigation`, then `router.push("/about")`. On the server, use `redirect("/about")` from `next/navigation`.
+
+**Q: What's `loading.tsx`?**
+A: A special file that Next.js wraps around `page.tsx` as a `<Suspense>` fallback. It shows **instantly** while the page renders.
+
+**Q: How do I make a nested layout?**
+A: Add `layout.tsx` inside a folder, e.g. `app/tasks/layout.tsx`. It wraps only `/tasks/...` pages and sits **inside** the root layout.
+
+**Q: Why does the detail page still need `ssr: false`?**
+A: Tasks live in this browser's localStorage, which the server can't read. In Step 9 you'll see the server-side alternative: data the server *can* read.
+
+### 🏋️ Exercise
+
+1. Add a **"Back"** link component you can reuse.
+2. Add an **edit form** on the detail page that uses your `editTask` from the Step 6 exercise.
+3. Add `app/not-found.tsx` with a friendly custom 404 page, then visit `/nonsense` to see it.
+
+---
+
+## Step 9 — Server Components, data fetching, Suspense, errors
+
+### 🎯 Goal
+
+Create a **Server Tasks** page that loads tasks **on the server** (from a fake database), shows a **skeleton** while loading, and shows a friendly **error UI** if loading fails.
+
+### 📖 Concepts
+
+**Async Server Components**: a Server Component can be an `async` function and simply `await` data. There's no `useEffect`, no `useState`, and no loading flags:
+
+```tsx
+export default async function List() {
+  const tasks = await getTasks();   // runs on the server (DB, API, files, secrets OK)
+  return <ul>{tasks.map(…)}</ul>;
+}
+```
+
+**Streaming with `<Suspense>`**: wrap a slow component in `<Suspense fallback={…}>`. The page shell (heading, nav) is sent **immediately**, the fallback (skeleton) appears in its place, and the real content **streams in** when ready.
+
+**`connection()`**: tells Next.js "wait for a real user request before running the code below". Use it for data that must be **fresh** on every request (instead of being prerendered at build time). It must be inside `<Suspense>`.
+
+**`error.tsx`**: a special file that becomes an **error boundary** for its route segment. If anything below throws, this UI is shown instead of crashing the whole app. It must be a Client Component, and receives `error` plus a `retry()` function.
+
+### 🛠 Build it
+
+**Plan for this step:** Create a new `/server-tasks` page whose data comes from the **server** instead of localStorage. You'll make:
+- a fake database
+- an async Server Component that reads it
+- a skeleton shown while loading
+- an error screen for when loading fails
+- a link in the nav bar
+
+**1. Create** `lib/db.ts`
+
+**What we'll do:** Make a pretend database that lives in the server's memory. `getServerTasks()` waits 1 second, like a real database would, so you can see the loading state.
+
+```ts
+import type { Task } from "./types";
+
+// A fake in-memory "database" that only exists on the server.
+// Stored on globalThis so it survives hot reloads in development.
+const globalForDb = globalThis as unknown as { serverTasks?: Task[] };
+
+// `??=` means "use the existing list if there is one; otherwise create this one".
+const serverTasks = (globalForDb.serverTasks ??= [
+  { id: "s1", title: "Read the Next.js docs", done: false },
+  { id: "s2", title: "Understand Server Components", done: false },
+  { id: "s3", title: "Practice Suspense", done: true },
+]);
+
+// A helper that waits for `ms` milliseconds, to pretend the database is slow.
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// `async` functions return a Promise. Callers use `await` to get the result.
+export async function getServerTasks(): Promise<Task[]> {
+  await delay(1000);
+  return [...serverTasks]; // return a copy, so callers can't change the "database"
+}
+```
+
+**2. Create** `components/ServerTaskList.tsx`
+
+**What we'll do:** Make an **async Server Component** (no `"use client"`). It awaits the data directly, with no `useState` and no `useEffect`, then renders the list.
+
+```tsx
+import { connection } from "next/server";
+import { getServerTasks } from "@/lib/db";
+
+// Server Components can be async and await data directly.
+export default async function ServerTaskList() {
+  // Wait for a real request: always read fresh data, never at build time.
+  await connection();
+  // This runs on the server, so it could safely use a real database or secret keys.
+  const tasks = await getServerTasks();
+
+  return (
+    <ul className="space-y-2">
+      {tasks.map((task) => (
+        <li
+          key={task.id}
+          className="rounded-lg border bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+        >
+          <span className={task.done ? "text-gray-400 line-through" : ""}>
+            {task.title}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+**3. Create** `components/TaskListSkeleton.tsx`
+
+**What we'll do:** Make a "skeleton": three gray pulsing bars that look like the list, shown while the real data loads.
+
+```tsx
+// A placeholder that looks like the list while the real data loads.
+export default function TaskListSkeleton() {
+  return (
+    <ul className="space-y-2">
+      {/* animate-pulse is a Tailwind class that makes the bars fade in and out.
+          h-12 → fixed height of 48px, about the height of a real task card */}
+      {[1, 2, 3].map((n) => (
+        <li
+          key={n}
+          className="h-12 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-700"
+        />
+      ))}
+    </ul>
+  );
+}
+```
+
+**4. Create** `app/server-tasks/page.tsx`
+
+**What we'll do:** Create the `/server-tasks` page. The heading shows immediately, and the slow list is wrapped in `<Suspense>`, so the skeleton shows until the data arrives.
+
+```tsx
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import ServerTaskList from "@/components/ServerTaskList";
+import TaskListSkeleton from "@/components/TaskListSkeleton";
+
+export const metadata: Metadata = {
+  title: "Server Tasks | Task Manager",
+};
+
+export default function ServerTasksPage() {
+  return (
+    <div>
+      {/* This part is shown right away. */}
+      <h1 className="mb-1 text-2xl font-bold">Server Tasks</h1>
+      <p className="mb-4 text-gray-500">
+        These tasks are loaded on the server, not from localStorage.
+      </p>
+
+      {/* While ServerTaskList is waiting for data, show the skeleton.
+          When the data is ready, the real list replaces it. */}
+      <Suspense fallback={<TaskListSkeleton />}>
+        <ServerTaskList />
+      </Suspense>
+    </div>
+  );
+}
+```
+
+**5. Create** `app/server-tasks/error.tsx`
+
+**What we'll do:** Add an error screen. `error.tsx` is a special file name: if anything on this page throws an error, Next.js shows this component instead of crashing the whole app. The **Try again** button reloads the page's data.
+
+```tsx
+"use client"; // Error boundaries must be Client Components
+
+export default function ServerTasksError({
+  error,
+  retry,
+}: {
+  error: unknown; // whatever was thrown
+  retry: () => void; // call this to load the page again
+}) {
+  // `error` could be anything, so check that it's an Error before reading .message.
+  const message = error instanceof Error ? error.message : "Unknown error";
+
+  return (
+    // A red "alert box": border-red-300 → light red border, bg-red-50 → very light
+    // red background, text-red-800 → dark red text. Same color family, different shades.
+    <div className="space-y-2 rounded-lg border border-red-300 bg-red-50 p-4 text-red-800">
+      <h2 className="font-semibold">Could not load server tasks</h2>
+      <p className="text-sm">{message}</p>
+      <button
+        onClick={() => retry()}
+        className="rounded bg-red-600 px-3 py-1 text-white"
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
+```
+
+**6. Replace** `components/NavBar.tsx`
+
+**What we'll do:** Add a "Server Tasks" link to the `LINKS` list. Nothing else changes.
+
+```tsx
+import Link from "next/link";
+import { Suspense } from "react";
+import NavLinks, { type NavLink } from "@/components/NavLinks";
+import ThemeToggle from "@/components/ThemeToggle";
+
+const LINKS: NavLink[] = [
+  { href: "/", label: "My Tasks" },
+  { href: "/server-tasks", label: "Server Tasks" }, // new
+  { href: "/about", label: "About" },
+];
+
+export default function NavBar() {
+  return (
+    <nav className="mb-6 flex items-center justify-between border-b pb-3 dark:border-gray-700">
+      {/* usePathname() reads the URL, so it needs a Suspense fallback on dynamic routes. */}
+      <Suspense
+        fallback={
+          <div className="flex gap-4 text-gray-500">
+            {LINKS.map((link) => (
+              <Link key={link.href} href={link.href}>
+                {link.label}
+              </Link>
+            ))}
+          </div>
+        }
+      >
+        <NavLinks links={LINKS} />
+      </Suspense>
+      <ThemeToggle />
+    </nav>
+  );
+}
+```
+
+### ✅ Check it works
+
+- Click **Server Tasks**. The heading appears **immediately**, then gray pulsing skeleton bars, then the three tasks about 1 second later.
+- **View page source** (right-click → View Page Source) on `/server-tasks`. The task titles are in the HTML (server-rendered), unlike the localStorage tasks on `/`.
+- **Test the error UI:** in `lib/db.ts`, add `throw new Error("Database is offline");` right after `await delay(1000);` inside `getServerTasks`. Reload to see the red error box. Remove the line and click **Try again**.
+- Run `npm run build`. `/server-tasks` is marked **◐ Partial Prerender**: the static shell is prerendered, and the list is streamed per request.
+
+### 🔍 How streaming works
+
+```
+Request /server-tasks
+ │
+ ├─▶ immediately sent:  nav + "Server Tasks" heading + <TaskListSkeleton/>   (static shell)
+ │
+ └─▶ ~1s later streamed: <ServerTaskList/> HTML replaces the skeleton
+```
+
+### ⚠️ Common mistakes
+
+- Adding `"use client"` to an `async` component. Client Components **can't be async**.
+- Using `useEffect` + `fetch` for data the server could load directly. That's slower (it waits for JS, then makes another round trip).
+- Missing `<Suspense>` around request-time data. The build error tells you to add it.
+- Forgetting `"use client"` in `error.tsx`.
+- Importing server-only code (database, secrets) into a Client Component. It would be bundled for the browser. Keep it in Server Components and Server Actions.
+
+### ❓ Q&A
+
+**Q: Why fetch data in Server Components instead of `useEffect`?**
+A: (1) **Faster**: data loads during the first request, with no "load JS → then fetch" waterfall. (2) **Safer**: database credentials and API keys never reach the browser. (3) **Smaller**: the data-fetching code isn't shipped as JavaScript. (4) **SEO**: the content is in the HTML.
+
+**Q: What does `<Suspense>` actually do?**
+A: It defines a **loading boundary**. While any child is still waiting, React shows the `fallback`. When the child is ready, React swaps it in. With streaming, the server sends the fallback first and the real HTML later, in the same response.
+
+**Q: `loading.tsx` vs. `<Suspense>`, which should I use?**
+A: `loading.tsx` wraps the **whole page** automatically. `<Suspense>` lets you choose **exactly which part** waits, so the rest of the page shows immediately. Prefer `<Suspense>` close to the slow data. Use `loading.tsx` as a simple page-level fallback.
+
+**Q: What does `connection()` do, and why do we need it here?**
+A: Our fake DB is just memory, so Next.js could otherwise run it **once at build time** and serve that stale result forever. `await connection()` says "this needs a real request", so the list is always fresh. With a real `fetch()` or database driver, you either cache it (with the `"use cache"` directive) or stream it fresh inside `<Suspense>`.
+
+**Q: What does the error boundary catch?**
+A: Errors thrown while **rendering** components below it (including in Server Components and while awaiting data). It does **not** catch errors inside event handlers. Handle those with `try/catch`.
+
+**Q: In production, the error message says "Minified React error…" instead of "Database is offline". Why?**
+A: For **security**, Next.js hides the real message of errors thrown in Server Components in production (it could leak secrets). You see the real message in development. Log the details on the server instead.
+
+**Q: `retry()` vs. `reset()` in `error.tsx`?**
+A: `retry()` (current) **re-fetches and re-renders** the segment, which is what you usually want. Older tutorials use `reset()`, which only re-renders without fetching again. It still exists for special cases.
+
+**Q: Why store the fake DB on `globalThis`?**
+A: In development, hot reload re-runs modules, which would reset a normal module variable. `globalThis` survives reloads. (A real database doesn't have this problem.)
+
+**Q: What are Partial Prerendering (◐) and the "static shell"?**
+A: Next.js prerenders everything it can (nav, heading, skeleton) into static HTML at build time. That's the **shell**, served instantly. Only the parts inside `<Suspense>` that need request-time data are rendered per request and streamed in.
+
+### 🏋️ Exercise
+
+Create a second slow component, e.g. a "Server stats" box that `await`s a 2-second delay and shows the count of server tasks. Wrap it in **its own** `<Suspense>`. Notice the list (1 s) and the stats (2 s) appear **independently**.
+
+---
+
+## Step 10 — Server Actions and form hooks
+
+### 🎯 Goal
+
+Let users **add, complete, and delete** server tasks. The code runs on the server, with **validation**, **pending states**, and **no API routes**.
+
+### 📖 Concepts
+
+**Server Actions** (Server Functions) are `async` functions marked with `"use server"` that run **on the server** but can be called from your components, often via a form's `action`:
+
+```tsx
+// actions.ts
+"use server";
+export async function createTask(formData: FormData) { /* runs on the server */ }
+
+// component
+<form action={createTask}>…</form>
+```
+
+Next.js creates a secure endpoint behind the scenes, so there's no `fetch` or API route to write.
+
+**`refresh()`** (from `next/cache`): after changing data, re-renders the current page so the UI shows the new data.
+
+**`useActionState`** (React 19): wraps an action to keep its **last result** (like validation errors):
+
+```tsx
+const [state, formAction, isPending] = useActionState(action, initialState);
+// the action receives (previousState, formData) and returns the new state
+```
+
+**`useFormStatus`** (React DOM): lets a component **inside a `<form>`** know if that form is submitting (`pending`). It's perfect for a reusable submit button.
+
+**`.bind(null, id)`**: creates a new function with the first argument pre-filled, so a form can call `deleteTask(id)`.
+
+**Progressive enhancement**: forms with Server Actions **work even before JavaScript loads**.
+
+### 🛠 Build it
+
+**Plan for this step:** Let users add, complete, and delete server tasks using **Server Actions**. You'll:
+1. Add functions that change the fake database.
+2. Create the Server Actions that call them.
+3. Build a form with server-side validation and a loading button.
+4. Add Done/Undo and Delete buttons to the server list.
+5. Put the form on the page.
+
+**1. Replace** `lib/db.ts`
+
+**What we'll do:** Keep everything from Step 9 and add three functions at the end that add, toggle, and delete tasks in the fake database.
+
+```ts
+import type { Task } from "./types";
+
+// A fake in-memory "database" that only exists on the server.
+// Stored on globalThis so it survives hot reloads in development.
+const globalForDb = globalThis as unknown as { serverTasks?: Task[] };
+
+const serverTasks = (globalForDb.serverTasks ??= [
+  { id: "s1", title: "Read the Next.js docs", done: false },
+  { id: "s2", title: "Understand Server Components", done: false },
+  { id: "s3", title: "Practice Suspense", done: true },
+]);
+
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function getServerTasks(): Promise<Task[]> {
+  await delay(1000);
+  return [...serverTasks];
+}
+
+// New: these change the "database" directly. That's fine here because this is
+// pretend database storage on the server, not React state.
+export async function addServerTask(title: string) {
+  await delay(500);
+  serverTasks.push({ id: crypto.randomUUID(), title, done: false });
+}
+
+export async function toggleServerTask(id: string) {
+  await delay(300);
+  const task = serverTasks.find((t) => t.id === id);
+  if (task) task.done = !task.done;
+}
+
+export async function deleteServerTask(id: string) {
+  await delay(300);
+  // findIndex returns -1 if no task matches.
+  const index = serverTasks.findIndex((t) => t.id === id);
+  if (index !== -1) serverTasks.splice(index, 1); // remove 1 item at that position
+}
+```
+
+**2. Create** `app/server-tasks/actions.ts`
+
+**What we'll do:** Create the Server Actions: functions that run on the server but can be called from forms in the browser. `createTask` checks the title and returns an error message if it's too short. After each change, `refresh()` reloads the page's data so the list updates.
+
+```ts
+// Every function exported from this file is a Server Action: it always runs on the server.
+"use server";
+
+import { refresh } from "next/cache";
+import { addServerTask, deleteServerTask, toggleServerTask } from "@/lib/db";
+
+// What createTask returns to the form: an error message, or null if all went well.
+export type FormState = {
+  error: string | null;
+};
+
+// Used with useActionState, so it receives (previous state, form data).
+export async function createTask(
+  _prevState: FormState, // not used here; the underscore says "intentionally unused"
+  formData: FormData,
+): Promise<FormState> {
+  // Read the input with name="title". `?? ""` uses an empty string if it's missing.
+  const title = String(formData.get("title") ?? "").trim();
+
+  // Always validate on the server: anyone can call a Server Action.
+  if (title.length < 3) {
+    return { error: "Title must be at least 3 characters." };
+  }
+
+  await addServerTask(title);
+  refresh(); // re-render the page with the new data
+  return { error: null };
+}
+
+export async function toggleTask(id: string) {
+  await toggleServerTask(id);
+  refresh();
+}
+
+export async function deleteTask(id: string) {
+  await deleteServerTask(id);
+  refresh();
+}
+```
+
+**3. Create** `components/ServerAddTaskForm.tsx`
+
+**What we'll do:** Build the "add task" form. `useActionState` connects the form to `createTask` and keeps the last result, so we can show the error message. A separate `SubmitButton` uses `useFormStatus` to show "Adding…" while the server is working.
+
+```tsx
+"use client";
+
+import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
+import { createTask, type FormState } from "@/app/server-tasks/actions";
+
+// The state before the form has ever been submitted.
+const initialState: FormState = { error: null };
+
+// A separate component, because useFormStatus only works INSIDE a <form>.
+function SubmitButton() {
+  // Reads the status of the parent <form>. `pending` is true while the action runs.
+  const { pending } = useFormStatus();
+
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+    >
+      {pending ? "Adding…" : "Add"}
+    </button>
+  );
+}
+
+export default function ServerAddTaskForm() {
+  // state = the last value returned by createTask (starts as initialState).
+  // formAction = what we give to <form action>. It calls createTask for us.
+  const [state, formAction] = useActionState(createTask, initialState);
+
+  return (
+    // No onSubmit or preventDefault needed: React handles the submission.
+    <form action={formAction} className="mb-4 space-y-2">
+      <div className="flex gap-2">
+        {/* No useState: the action reads the value from FormData using name="title". */}
+        <input
+          name="title"
+          placeholder="Add a task on the server"
+          className="flex-1 rounded-lg border px-3 py-2 dark:border-gray-600 dark:bg-gray-800"
+        />
+        <SubmitButton />
+      </div>
+      {/* Show the error returned by the server, if there is one.
+          text-sm text-red-600 → small red text, a common style for form errors */}
+      {state.error && (
+        <p role="alert" className="text-sm text-red-600">
+          {state.error}
+        </p>
+      )}
+    </form>
+  );
+}
+```
+
+**4. Replace** `components/ServerTaskList.tsx`
+
+**What we'll do:** Add **Done/Undo** and **Delete** buttons to each server task. Each button sits in a tiny form whose action is a Server Action. It's still a Server Component, with no `"use client"`.
+
+```tsx
+import { connection } from "next/server";
+import { deleteTask, toggleTask } from "@/app/server-tasks/actions";
+import { getServerTasks } from "@/lib/db";
+
+export default async function ServerTaskList() {
+  // Wait for a real request: always read fresh data, never at build time.
+  await connection();
+  const tasks = await getServerTasks();
+
+  if (tasks.length === 0) {
+    return <p className="text-gray-500">No server tasks yet.</p>;
+  }
+
+  return (
+    <ul className="space-y-2">
+      {tasks.map((task) => (
+        <li
+          key={task.id}
+          className="flex items-center justify-between gap-2 rounded-lg border bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+        >
+          <span className={task.done ? "text-gray-400 line-through" : ""}>
+            {task.title}
+          </span>
+          <div className="flex gap-3 text-sm">
+            {/* .bind() pre-fills the first argument (the task id).
+                Clicking the button submits the form, which runs the action on the server. */}
+            <form action={toggleTask.bind(null, task.id)}>
+              <button className="text-blue-600 hover:underline">
+                {task.done ? "Undo" : "Done"}
+              </button>
+            </form>
+            <form action={deleteTask.bind(null, task.id)}>
+              <button className="text-red-600 hover:underline">Delete</button>
+            </form>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+**5. Replace** `app/server-tasks/page.tsx`
+
+**What we'll do:** Put the new form above the list. The form is outside `<Suspense>`, so it appears right away while the list loads.
+
+```tsx
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import ServerAddTaskForm from "@/components/ServerAddTaskForm";
+import ServerTaskList from "@/components/ServerTaskList";
+import TaskListSkeleton from "@/components/TaskListSkeleton";
+
+export const metadata: Metadata = {
+  title: "Server Tasks | Task Manager",
+};
+
+export default function ServerTasksPage() {
+  return (
+    <div>
+      <h1 className="mb-1 text-2xl font-bold">Server Tasks</h1>
+      <p className="mb-4 text-gray-500">
+        These tasks are loaded on the server, not from localStorage.
+      </p>
+
+      {/* New: the add form. It shows immediately, before the list loads. */}
+      <ServerAddTaskForm />
+
+      <Suspense fallback={<TaskListSkeleton />}>
+        <ServerTaskList />
+      </Suspense>
+    </div>
+  );
+}
+```
+
+### ✅ Check it works
+
+- Type `ab` and click **Add**. The red message "Title must be at least 3 characters." appears (validated **on the server**).
+- Type a real title and click **Add**. The button says **"Adding…"** and is disabled, then the task appears and the input clears.
+- **Done** / **Undo** and **Delete** work.
+- Refresh, or open the page in **another browser**. Server tasks are the **same everywhere** (unlike the localStorage tasks).
+- Stop and restart `npm run dev`. Server tasks reset (the "DB" is in memory; a real DB would persist).
+- Open DevTools → **Network** and add a task. You'll see a `POST` to `/server-tasks`. That's the Server Action call.
+
+### 🔍 What happens when you click Add
+
+```
+Browser                                   Server
+───────                                   ──────
+<form action={formAction}> submit ──POST──▶ createTask(prevState, formData)
+useFormStatus → pending = true              validate → addServerTask() → refresh()
+                                  ◀──────── new state { error } + re-rendered page
+useActionState → state updated
+list shows the new task, input resets
+```
+
+### ⚠️ Common mistakes
+
+- Forgetting `"use server"` at the top of `actions.ts`. The function would run in the browser and fail to import the DB.
+- **Trusting the client.** Server Actions are public HTTP endpoints, so **always validate input and check permissions** inside the action, even if the form already validates.
+- Using `useFormStatus` in the **same** component that renders the `<form>`. It only works in a component **inside** the form (that's why `SubmitButton` is separate).
+- Forgetting `refresh()` (or `revalidatePath`). The data changes, but the page shows the old list until you reload.
+- The action signature mismatch: with `useActionState`, the action receives **`(prevState, formData)`**, not just `formData`.
+
+### ❓ Q&A
+
+**Q: What is a Server Action, really?**
+A: An `async` function that runs only on the server. Next.js gives it a hidden ID and an endpoint, and when you call it from the client (via a form or directly), Next.js sends a `POST` request with the arguments and returns the result.
+
+**Q: Server Actions vs. API routes (`route.ts`)?**
+A: Use **Server Actions** for mutations triggered by your own UI (forms, buttons). Use **Route Handlers** (`app/api/.../route.ts`) when **other** clients need an HTTP API (mobile apps, webhooks, third parties).
+
+**Q: Why is the form's input uncontrolled (no `useState`)?**
+A: The action reads values from `FormData` by the input's `name`. It's simpler, and works before JavaScript loads. When the action finishes, React **resets** the form automatically. This can also clear the text after a validation error, which Exercise 1 below fixes.
+
+**Q: `useActionState` vs. `useFormStatus`?**
+A: `useActionState` lives in the component that **owns** the form and gives you the action's **returned state** (errors, messages) plus `isPending`. `useFormStatus` is for **child** components inside a `<form>` that only need to know "is it submitting?"
+
+**Q: What does `toggleTask.bind(null, task.id)` do?**
+A: It creates a new function where the first argument is already `task.id`, so the form calls `toggleTask(task.id)`. The bound value is securely encoded by Next.js.
+
+**Q: `refresh()` vs. `revalidatePath()` vs. `updateTag()`?**
+A: `refresh()` re-renders the current page with fresh **uncached** data (our case). `revalidatePath("/x")` / `revalidateTag("tag")` clear **cached** data (from `"use cache"`) for a path or tag. `updateTag()` expires a tag and reads fresh data immediately (read-your-own-writes).
+
+**Q: How would I make the UI update *instantly* before the server responds?**
+A: Use React's **`useOptimistic`** hook. It shows the expected result immediately, then reconciles with the server result. It's a great next step after this one.
+
+**Q: Does this work without JavaScript?**
+A: Yes. Because these are real `<form>` elements with server actions, submitting works even if JS hasn't loaded yet. That's **progressive enhancement**.
+
+### 🏋️ Exercise
+
+1. Return the submitted title in `FormState` on error, and use it as the input's `defaultValue` so the user's text isn't lost after a validation error.
+2. Add a **max length** (e.g. 80 characters) validation.
+3. **Bonus:** use `useOptimistic` to show a new task immediately with a "saving…" label.
+
+---
+
+## Final folder structure
+
+After Step 10, your project should look like this:
+
+```
+task-manager/
+├── app/
+│   ├── layout.tsx                 Root layout: ThemeProvider + NavBar
+│   ├── page.tsx                   "/"  → localStorage tasks
+│   ├── globals.css                Tailwind + dark variant
+│   ├── about/
+│   │   └── page.tsx               "/about"
+│   ├── tasks/
+│   │   └── [id]/
+│   │       ├── page.tsx           "/tasks/:id"
+│   │       └── loading.tsx
+│   └── server-tasks/
+│       ├── page.tsx               "/server-tasks"
+│       ├── actions.ts             Server Actions ("use server")
+│       └── error.tsx              Error boundary
+├── components/
+│   ├── AddTaskForm.tsx            Client: controlled input
+│   ├── ClientTaskApp.tsx          Client: dynamic(ssr:false) wrapper
+│   ├── ClientTaskDetail.tsx       Client: dynamic(ssr:false) wrapper
+│   ├── FilterBar.tsx
+│   ├── NavBar.tsx                 Server: nav + Suspense
+│   ├── NavLinks.tsx               Client: usePathname
+│   ├── ServerAddTaskForm.tsx      Client: useActionState + useFormStatus
+│   ├── ServerTaskList.tsx         Server: async data + action forms
+│   ├── TaskApp.tsx                Client: main task UI
+│   ├── TaskDetail.tsx             Client: task detail
+│   ├── TaskItem.tsx
+│   ├── TaskListSkeleton.tsx
+│   └── ThemeToggle.tsx            Client: useTheme
+├── context/
+│   └── ThemeContext.tsx           Client: createContext + provider + hook
+├── hooks/
+│   └── useTasks.ts                Custom hook: useReducer + effects
+└── lib/
+    ├── db.ts                      Fake server "database"
+    ├── sample-tasks.ts
+    ├── storage.ts                 localStorage helpers
+    ├── tasks-reducer.ts           Pure reducer
+    └── types.ts
+```
+
+---
+
+## Next.js 16 gotchas (vs. older tutorials)
+
+Many tutorials online were written for older versions. If something from a tutorial doesn't work, check this table:
+
+| Older tutorials say… | Next.js 16 / React 19 (what this guide uses) |
+|---|---|
+| `pages/` folder, `getServerSideProps`, `getStaticProps` | `app/` folder, async Server Components |
+| `const { id } = params` | `const { id } = await params` (it's a Promise) |
+| `import { useRouter } from "next/router"` | `import { useRouter } from "next/navigation"` |
+| `<Context.Provider value={…}>` | `<Context value={…}>` (both work) |
+| `useFormState` (react-dom) | `useActionState` (react) |
+| `error.tsx` with `reset()` | `error.tsx` with `retry()` (`reset` still exists) |
+| `useEffect(() => setX(load()), [])` | Lazy initializer, or Server Components for data. The `react-hooks/set-state-in-effect` lint rule flags this. |
+| `export const dynamic = "force-dynamic"` | Cache Components: `<Suspense>` + `connection()`, or `"use cache"` |
+| `middleware.ts` | `proxy.ts` (renamed in Next.js 16) |
+| `forwardRef` needed to pass `ref` | `ref` is a normal prop in React 19 |
+| Node 18 works | Node **20.9+** required |
+
+The official docs for your exact version are inside your project at `node_modules/next/dist/docs/`.
+
+---
+
+## Quick reference cheat sheet
+
+```tsx
+// ── Component + props ──────────────────────────────────────
+type Props = { title: string; onClick: () => void };
+export default function Button({ title, onClick }: Props) {
+  return <button onClick={onClick}>{title}</button>;
+}
+
+// ── State ──────────────────────────────────────────────────
+const [value, setValue] = useState(initial);
+setValue((prev) => prev + 1);                   // functional update
+setItems((prev) => [...prev, item]);            // add
+setItems((prev) => prev.filter((i) => i.id !== id));  // remove
+setItems((prev) => prev.map((i) => (i.id === id ? { ...i, done: true } : i))); // update
+
+// ── Effect ─────────────────────────────────────────────────
+useEffect(() => {
+  const id = setInterval(tick, 1000);
+  return () => clearInterval(id);               // cleanup
+}, [/* dependencies */]);
+
+// ── Reducer ────────────────────────────────────────────────
+const [state, dispatch] = useReducer(reducer, initialState);
+dispatch({ type: "added", title });
+
+// ── Context ────────────────────────────────────────────────
+const Ctx = createContext<Value | null>(null);
+<Ctx value={value}>{children}</Ctx>
+const v = useContext(Ctx);
+
+// ── Next.js routing ────────────────────────────────────────
+<Link href="/about">About</Link>
+const pathname = usePathname();                 // client
+const router = useRouter(); router.push("/");   // client
+const { id } = await params;                    // server page
+
+// ── Server data ────────────────────────────────────────────
+export default async function List() { const data = await getData(); … }
+<Suspense fallback={<Skeleton />}><List /></Suspense>
+
+// ── Server Action ──────────────────────────────────────────
+"use server";
+export async function save(prev: State, formData: FormData) { …; refresh(); return state; }
+const [state, formAction, isPending] = useActionState(save, initial);
+<form action={formAction}>…</form>
+```
+
+**Which hook do I need?**
+
+| I want to… | Use |
+|---|---|
+| Remember a value that changes the UI | `useState` |
+| Manage many kinds of updates to one piece of state | `useReducer` |
+| Sync with something outside React (DOM, storage, timers) | `useEffect` |
+| Share a value deeply without props | `createContext` + `useContext` |
+| Keep a value without re-rendering / access a DOM node | `useRef` |
+| Reuse stateful logic | A custom hook `useSomething()` |
+| Load data in Next.js | An async Server Component + `<Suspense>` |
+| Change server data from a form | Server Action + `useActionState` |
+
+---
+
+## Tailwind CSS cheat sheet
+
+Every Tailwind class used in this guide, grouped by what it does. **Spacing scale: 1 unit = 0.25rem = 4px.**
+
+### Layout (flexbox)
+
+| Class | What it does | CSS |
+|---|---|---|
+| `flex` | Put children in a row | `display: flex` |
+| `flex-col` | Put children in a column instead | `flex-direction: column` |
+| `flex-1` | Grow to fill the leftover space | `flex: 1 1 0%` |
+| `items-center` | Center children vertically (in a row) | `align-items: center` |
+| `justify-between` | First child left, last child right, space between | `justify-content: space-between` |
+| `justify-end` | Push children to the right | `justify-content: flex-end` |
+| `gap-2` / `gap-3` / `gap-4` | Gap between flex children (8 / 12 / 16px) | `gap: …` |
+| `space-y-2` / `space-y-4` | Vertical space between stacked children (8 / 16px) | margin between children |
+
+### Spacing
+
+| Class | What it does |
+|---|---|
+| `p-3`, `p-4`, `p-6` | Padding on all sides (12, 16, 24px) |
+| `px-2`, `px-3`, `px-4` | Padding left and right (8, 12, 16px) |
+| `py-0.5`, `py-1`, `py-2` | Padding top and bottom (2, 4, 8px) |
+| `pb-3` | Padding bottom only (12px) |
+| `mb-1`, `mb-4`, `mb-6` | Margin bottom (4, 16, 24px) |
+| `mt-4` | Margin top (16px) |
+| `mx-auto` | Automatic left and right margin, which centers a block |
+
+### Sizing
+
+| Class | What it does |
+|---|---|
+| `max-w-xl` | Maximum width 36rem (576px) |
+| `min-h-screen` | At least the full height of the browser window |
+| `h-12` | Height 3rem (48px) |
+| `w-full` | Full width of the parent |
+
+### Typography
+
+| Class | What it does |
+|---|---|
+| `text-xs` / `text-sm` / `text-base` / `text-xl` / `text-2xl` | Font size 12 / 14 / 16 / 20 / 24px |
+| `font-semibold` / `font-bold` | Font weight 600 / 700 |
+| `line-through` | Line through the text |
+| `underline` | Underlined text |
+| `capitalize` | First letter of each word in uppercase |
+
+### Colors
+
+Pattern: `{property}-{color}-{shade}`. Shades go from `50` (very light) to `950` (very dark).
+
+| Class | What it does |
+|---|---|
+| `bg-white`, `bg-gray-50`, `bg-blue-600` | Background color |
+| `text-white`, `text-gray-500`, `text-red-600` | Text color |
+| `border-red-300`, `border-gray-700` | Border color |
+
+**Tip:** for "badge" or "alert" styles, use one color family with a light background and a dark text color, e.g. `bg-green-100 text-green-700` or `bg-red-50 text-red-800`.
+
+### Borders, corners, shadows, effects
+
+| Class | What it does |
+|---|---|
+| `border` | 1px border on all sides |
+| `border-b` | Border on the bottom only (also `border-t`, `border-l`, `border-r`) |
+| `rounded` / `rounded-lg` / `rounded-full` | Small / large / pill-shaped rounded corners |
+| `shadow-sm` | Small drop shadow |
+| `opacity-50` | 50% see-through |
+| `cursor-pointer` | Hand cursor on hover |
+| `animate-pulse` | Gently fade in and out (used for loading skeletons) |
+
+### Variants (prefixes)
+
+A variant applies a class **only in a certain situation**. You can stack them, e.g. `dark:hover:text-gray-100`.
+
+| Prefix | Applies when… | Example |
+|---|---|---|
+| `hover:` | The mouse is over the element | `hover:underline` |
+| `focus:` | The element has keyboard focus | `focus:outline-blue-500` |
+| `disabled:` | The element is disabled | `disabled:opacity-50` |
+| `dark:` | Dark mode is on (in this guide: a parent has the `dark` class) | `dark:bg-gray-900` |
+| `sm:` / `md:` / `lg:` | The screen is at least 640 / 768 / 1024px wide | `md:flex-row` |
+
+**Responsive example:** `flex flex-col md:flex-row` stacks items vertically on phones and puts them in a row on screens 768px or wider. Tailwind is **mobile-first**: classes without a prefix apply to all sizes, and prefixed classes override them on larger screens.
+
+### Conditional classes in React
+
+```tsx
+// Ternary: choose between two sets of classes
+<span className={task.done ? "text-gray-400 line-through" : ""}>…</span>
+
+// Template string: fixed classes + a part that changes
+<button className={`rounded-full px-3 py-1 ${isActive ? "bg-blue-600 text-white" : "bg-gray-200"}`}>
+```
+
+> **Important:** always write **complete** class names. Tailwind scans your files for class names, so a built string like `` `text-${color}-600` `` won't work. Write `color === "red" ? "text-red-600" : "text-blue-600"` instead.
+
+Full docs: [tailwindcss.com/docs](https://tailwindcss.com/docs)
+
+---
+
+## What's next (Steps 11+)
+
+When you're comfortable with Steps 1–10, continue with:
+
+11. **Forms at scale**: React Hook Form + Zod validation (shared between client and server)
+12. **`useRef` and `useOptimistic`**: focus management and instant UI
+13. **Performance**: React DevTools Profiler, `memo` / `useMemo` / `useCallback`, React Compiler
+14. **A real database**: Prisma or Drizzle with SQLite or Postgres instead of `lib/db.ts`
+15. **Caching**: `"use cache"`, `cacheLife`, `cacheTag`, `revalidateTag`
+16. **Authentication**: protecting pages and actions
+17. **Testing**: Vitest + React Testing Library for components and the reducer, Playwright for end-to-end tests
+18. **Global state libraries**: Zustand, and TanStack Query for client-side server state
+19. **Deployment**: Vercel, environment variables
+
+---
+
+## Common React questions (Q&A)
+
+These are the questions that come up most often in day-to-day React work, code reviews, and team discussions. Try to answer each one yourself before reading the answer.
+
+### A. Fundamentals
+
+**1. What is React, and why use it?**
+A JavaScript **library for building user interfaces** from reusable **components**. You describe *what* the UI should look like for a given state (declarative), and React figures out *how* to update the DOM efficiently. Its benefits are reusable components, a predictable one-way data flow, and a huge ecosystem.
+
+**2. What is the Virtual DOM, and what is reconciliation?**
+The Virtual DOM is a lightweight JavaScript description of the UI (the objects JSX creates). On every render, React builds a new tree and **diffs** it against the previous one. This is **reconciliation**. It then applies only the minimal changes to the real DOM. Two rules make diffing fast: different element **types** produce different trees, and **keys** identify list items.
+
+**3. What is JSX? Is it required?**
+A syntax extension that looks like HTML and compiles to `jsx()` function calls that create element objects. It's not strictly required, but almost everyone uses it.
+
+**4. Props vs. state?**
+| Props | State |
+|---|---|
+| Passed **from the parent** | Owned **by the component** |
+| Read-only for the child | Changed with a setter |
+| Like function arguments | Like the component's memory |
+
+**5. Controlled vs. uncontrolled components?**
+**Controlled**: React state holds the value (`value` + `onChange`). **Uncontrolled**: the DOM holds the value, and you read it via a `ref` or `FormData`. Use controlled when you need live validation or formatting. Use uncontrolled for simple forms and Server Actions.
+
+**6. Why are keys important in lists? Why not use the index?**
+Keys let React match old and new list items. Index keys break when items are inserted, removed, or reordered, because state and DOM nodes get attached to the wrong item (see [Bug 7](#bug-7-wrong-input-text-after-deleting-a-row)).
+
+**7. What is a Fragment?**
+`<>...</>` (or `<Fragment key={…}>`) groups children **without adding an extra DOM element**. Use the long form when you need a `key`.
+
+**8. What is one-way data flow?**
+Data flows **down** from parent to child via props. Children communicate **up** by calling callback functions passed as props. This makes data changes predictable and easy to trace.
+
+**9. Class components vs. function components?**
+Modern React uses **function components + hooks**. Class components still work but are legacy. Lifecycle mapping:
+| Class | Hooks |
+|---|---|
+| `componentDidMount` | `useEffect(() => {…}, [])` |
+| `componentDidUpdate` | `useEffect(() => {…}, [deps])` |
+| `componentWillUnmount` | the cleanup function returned from `useEffect` |
+| `this.state` / `setState` | `useState` / `useReducer` |
+| `shouldComponentUpdate` | `React.memo` |
+
+The one exception: **Error Boundaries** must still be class components in plain React (Next.js gives you `error.tsx` instead).
+
+### B. Hooks
+
+**10. What are the Rules of Hooks?**
+(1) Call hooks only at the **top level** (not in conditions, loops, or nested functions). (2) Call them only from **components or custom hooks**. React tracks hooks by **call order**.
+
+**11. Is `setState` synchronous?**
+No. The new value is used on the **next render**; the current render's variable never changes. React also **batches** multiple updates in the same event into one re-render. Use `setX(prev => …)` when the new value depends on the old one.
+
+**12. Explain the `useEffect` dependency array.**
+`[a, b]` re-runs when `a` or `b` changes (compared with `Object.is`). `[]` runs once after mount. No array runs after every render. Every reactive value the effect uses must be listed, which the `exhaustive-deps` lint rule enforces.
+
+**13. What is the cleanup function in `useEffect`?**
+The function you return from the effect. React runs it **before the effect re-runs** and **on unmount**, to remove listeners, clear timers, cancel requests, or close sockets.
+
+**14. `useEffect` vs. `useLayoutEffect`?**
+`useEffect` runs **after the browser paints** (non-blocking, the default). `useLayoutEffect` runs **before paint**, so it blocks. Use it only to measure the DOM and avoid a visual flicker.
+
+**15. `useRef` vs. `useState`?**
+Both persist across renders. Changing `ref.current` does **not** re-render; changing state does. Use refs for DOM nodes, timer IDs, and previous values, and state for anything shown on screen.
+
+```tsx
+const inputRef = useRef<HTMLInputElement>(null);
+<input ref={inputRef} />
+<button onClick={() => inputRef.current?.focus()}>Focus</button>
+```
+
+**16. `useMemo` vs. `useCallback` vs. `React.memo`?**
+- `useMemo(() => compute(a), [a])` **caches a computed value**.
+- `useCallback(fn, [deps])` **caches a function reference** (same as `useMemo(() => fn, deps)`).
+- `React.memo(Component)` **skips re-rendering** a component if its props are shallowly equal.
+
+They work together: `memo` on a child is useless if the parent passes a new function every render, which is why `useCallback` exists. **Don't use them everywhere**: measure first. The **React Compiler** can add this memoization automatically.
+
+**17. What is a custom hook?**
+A function starting with `use` that calls other hooks, used to **share stateful logic** (not state) between components, e.g. `useTasks()`, `useDebounce()`, `useLocalStorage()`.
+
+**18. When do you use `useReducer`?**
+When state has **many update types** or the next state depends on complex logic. The reducer is a pure, testable `(state, action) => newState` function.
+
+**19. What's the performance problem with Context?**
+**Every** component that reads a context re-renders when its value changes, even if it uses only one field. Fixes: split contexts (e.g. `ThemeContext` and `UserContext`), memoize the value, or use a store library with selectors (Zustand, Redux).
+
+**20. What do `useTransition` and `useDeferredValue` do?**
+They mark updates as **non-urgent**, so typing stays responsive while a slow list re-renders.
+```tsx
+const [isPending, startTransition] = useTransition();
+startTransition(() => setFilter(value));       // slow update, low priority
+
+const deferredQuery = useDeferredValue(query);  // lags behind on purpose
+```
+
+**21. What are `useId` and `use()`?**
+`useId()` generates stable unique IDs that match on the server and client (for `htmlFor`/`aria-*`). `use(promise)` or `use(context)` reads a promise (suspending until it resolves) or a context. Unlike other hooks, `use` can be called inside conditions.
+
+### C. Rendering and architecture
+
+**22. When does a component re-render?**
+When (1) its **state** changes, (2) its **parent** re-renders, or (3) a **context** it reads changes. Props changing is a consequence of the parent re-rendering. Re-rendering is **not** the same as updating the DOM: React only touches the DOM where output differs.
+
+**23. Why do effects run twice in development?**
+**Strict Mode** intentionally mounts, unmounts, and re-mounts to reveal missing cleanups and impure renders. It happens only in development.
+
+**24. What is hydration?**
+The server sends HTML, then React in the browser **attaches event handlers and state** to that existing HTML. If the browser's first render differs from the server HTML, you get a **hydration mismatch** error (see [Bug 9](#bug-9-hydration-mismatch)).
+
+**25. What is an Error Boundary? What doesn't it catch?**
+A component that catches errors **during rendering** in its children and shows a fallback. It **doesn't** catch errors in event handlers, in async code outside rendering (like `setTimeout`), or in itself. Use `try/catch` there.
+
+**26. What is Suspense?**
+A boundary that shows a `fallback` while children are **waiting**, on lazy-loaded code (`React.lazy`) or data (`use()`, async Server Components). It enables **streaming** in Next.js.
+
+**27. What is code splitting / lazy loading?**
+Loading code only when needed, to shrink the initial bundle: `React.lazy(() => import("./Chart"))` plus `<Suspense>`, or `next/dynamic` in Next.js.
+
+**28. What is a Portal?**
+`createPortal(children, document.body)` renders children into a **different DOM node** (great for modals, tooltips, and toasts) while keeping React context and event bubbling.
+
+**29. How do you avoid prop drilling?**
+Use **composition** (pass components as `children`), **Context**, or a **state library** (Zustand, Redux Toolkit). Try composition first.
+
+**30. HOCs vs. render props vs. hooks?**
+All three share logic. **HOC**: `withAuth(Component)` returns a wrapped component. **Render props**: `<Mouse render={(pos) => …} />`. **Hooks** replaced both in most cases because they're simpler and avoid "wrapper hell".
+
+**31. How do you optimize a slow React app?**
+1. **Measure** with the React DevTools Profiler.
+2. Keep state **local** and close to where it's used.
+3. Avoid unnecessary re-renders (`memo`, stable props, split context).
+4. **Virtualize** long lists (`@tanstack/react-virtual`).
+5. **Code-split** heavy components.
+6. **Debounce** expensive input handlers.
+7. In Next.js, keep work in **Server Components** to ship less JavaScript.
+
+### D. Next.js
+
+**32. CSR vs. SSR vs. SSG vs. ISR vs. streaming?**
+| | Where HTML is made | When |
+|---|---|---|
+| **CSR** (client-side rendering) | Browser | After JS loads |
+| **SSR** (server-side rendering) | Server | Every request |
+| **SSG** (static generation) | Server | At build time |
+| **ISR** (incremental static regeneration) | Server | Build time, then periodically refreshed |
+| **Streaming / PPR** | Server | A static shell instantly, with dynamic parts streamed in |
+
+**33. Server Components vs. Client Components?**
+Server Components (the default) run only on the server, can be `async`, can access databases and secrets, and ship **no JS**. Client Components (`"use client"`) support state, effects, and event handlers. Use Server by default and Client only for interactivity.
+
+**34. What is a Server Action?**
+An `async` function marked `"use server"` that runs on the server and can be called from forms or event handlers. It's a public endpoint, so **always validate and authorize** inside it.
+
+**35. How do environment variables work in Next.js?**
+Variables in `.env.local` are available on the **server** via `process.env.X`. Only variables prefixed with **`NEXT_PUBLIC_`** are inlined into browser code. **Never** prefix secrets with `NEXT_PUBLIC_`.
+
+**36. `<Link>` vs. `<a>`?**
+`<Link>` does client-side navigation (no full reload, so layouts and state persist) and **prefetches**. Use `<a>` only for external sites.
+
+### E. "What will this print?" questions
+
+**37. Batching and stale values**
+```tsx
+const [count, setCount] = useState(0);
+
+function handleClick() {
+  setCount(count + 1);
+  setCount(count + 1);
+  setCount(count + 1);
+  console.log(count);
+}
+```
+<details>
+<summary>Show answer</summary>
+
+It logs **`0`**, and after the click `count` is **`1`** (not 3). Each call uses the same `count` (0) from this render, and the log reads the old value. With `setCount(c => c + 1)` three times, it becomes **3** (but still logs `0`).
+</details>
+
+**38. Render and effect order**
+```tsx
+function Child() {
+  console.log("child render");
+  useEffect(() => console.log("child effect"));
+  return null;
+}
+
+function Parent() {
+  console.log("parent render");
+  useEffect(() => console.log("parent effect"));
+  return <Child />;
+}
+```
+<details>
+<summary>Show answer</summary>
+
+In production:
+```
+parent render
+child render
+child effect
+parent effect
+```
+Rendering goes **top-down**; effects run **bottom-up** (children first). In development Strict Mode, you'll see extra logs from the double render and double effect.
+</details>
+
+**39. Refs don't re-render**
+```tsx
+function Counter() {
+  const clicks = useRef(0);
+  return (
+    <button onClick={() => { clicks.current++; }}>
+      Clicked {clicks.current} times
+    </button>
+  );
+}
+```
+<details>
+<summary>Show answer</summary>
+
+The button always shows **"Clicked 0 times"**. `clicks.current` does increase, but changing a ref doesn't trigger a re-render. Use `useState` for values shown on screen.
+</details>
+
+**40. Setting the same value**
+```tsx
+const [name, setName] = useState("Ana");
+console.log("render");
+// ...a button calls: setName("Ana")
+```
+<details>
+<summary>Show answer</summary>
+
+Clicking usually logs **nothing new**. If the new value is identical (`Object.is`), React **bails out** of re-rendering. (With objects, `setUser({ ...user })` is a *new* object, so it **does** re-render.)
+</details>
+
+---
+
+## Troubleshooting: fix the broken code
+
+Each challenge shows a **symptom** and **broken code**. Find the bug first, then open **Show answer**.
+
+### Bug 1: Counter only goes up by 1
+
+**Symptom:** Clicking "+3" adds only 1.
+
+```tsx
+function Counter() {
+  const [count, setCount] = useState(0);
+
+  function addThree() {
+    setCount(count + 1);
+    setCount(count + 1);
+    setCount(count + 1);
+  }
+
+  return <button onClick={addThree}>{count} (+3)</button>;
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** `count` is a snapshot from this render. All three calls compute `0 + 1`.
+
+**Fix:** use functional updates.
+```tsx
+function addThree() {
+  setCount((c) => c + 1);
+  setCount((c) => c + 1);
+  setCount((c) => c + 1);
+}
+```
+</details>
+
+### Bug 2: The list doesn't update when adding an item
+
+**Symptom:** You click Add and nothing appears, but the item shows up later when something else re-renders.
+
+```tsx
+const [items, setItems] = useState<string[]>([]);
+
+function addItem(text: string) {
+  items.push(text);
+  setItems(items);
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** `push` **mutates** the same array. `setItems(items)` passes the same reference, so React sees no change and skips the render.
+
+**Fix:** create a new array.
+```tsx
+function addItem(text: string) {
+  setItems((prev) => [...prev, text]);
+}
+```
+Also avoid `sort()`, `reverse()`, and `splice()` on state. Use `toSorted()`, `toReversed()`, and `filter()`, or copy first: `[...prev].sort()`.
+</details>
+
+### Bug 3: "Too many re-renders"
+
+**Symptom:** Error *"Too many re-renders. React limits the number of renders to prevent an infinite loop."*
+
+```tsx
+function Toggle() {
+  const [on, setOn] = useState(false);
+  return <button onClick={setOn(!on)}>{on ? "ON" : "OFF"}</button>;
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** `onClick={setOn(!on)}` **calls** `setOn` during render, and that state change triggers a render, which calls it again, forever.
+
+**Fix:** pass a function.
+```tsx
+<button onClick={() => setOn((prev) => !prev)}>{on ? "ON" : "OFF"}</button>
+```
+</details>
+
+### Bug 4: The effect fetches in an endless loop
+
+**Symptom:** The Network tab shows the same request firing non-stop, or *"Maximum update depth exceeded"*.
+
+```tsx
+function UserProfile({ userId }: { userId: string }) {
+  const [user, setUser] = useState<User | null>(null);
+  const options = { id: userId };
+
+  useEffect(() => {
+    fetchUser(options).then(setUser);
+  }, [options]);
+
+  return <p>{user?.name}</p>;
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** `options` is a **new object every render**, so the dependency always "changes". The effect runs, `setUser` re-renders, a new `options` is created, and the effect runs again, forever. There's also a **race condition**: if `userId` changes quickly, an older, slower response can overwrite the newer one.
+
+**Fix:** depend on the primitive `userId`, and ignore stale responses.
+```tsx
+useEffect(() => {
+  let ignore = false;
+  fetchUser({ id: userId }).then((data) => {
+    if (!ignore) setUser(data);
+  });
+  return () => {
+    ignore = true;
+  };
+}, [userId]);
+```
+**Even better in Next.js:** fetch in a Server Component (Step 9), or use TanStack Query on the client.
+</details>
+
+### Bug 5: The timer speeds up every time
+
+**Symptom:** A clock ticks faster and faster after navigating back and forth, or ticks twice per second in development.
+
+```tsx
+function Clock() {
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    setInterval(() => setSeconds((s) => s + 1), 1000);
+  }, []);
+
+  return <p>{seconds}s</p>;
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** No cleanup, so every mount creates another interval that is **never cleared**. Strict Mode mounts twice in development, which reveals it immediately.
+
+**Fix:**
+```tsx
+useEffect(() => {
+  const id = setInterval(() => setSeconds((s) => s + 1), 1000);
+  return () => clearInterval(id);
+}, []);
+```
+</details>
+
+### Bug 6: The timer is stuck at 1
+
+**Symptom:** The counter goes 0 → 1 and then stays at 1 forever.
+
+```tsx
+useEffect(() => {
+  const id = setInterval(() => setCount(count + 1), 1000);
+  return () => clearInterval(id);
+}, []);
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** a **stale closure**. The interval callback was created in the first render, where `count` is `0`. Because deps are `[]`, it's never recreated, so it sets `0 + 1` every second.
+
+**Fix:** functional update (no dependency needed).
+```tsx
+const id = setInterval(() => setCount((c) => c + 1), 1000);
+```
+</details>
+
+### Bug 7: Wrong input text after deleting a row
+
+**Symptom:** You type notes in each row, delete the first row, and the **text stays in the wrong rows**.
+
+```tsx
+{rows.map((row, index) => (
+  <div key={index}>
+    {row.label} <input placeholder="notes" />
+    <button onClick={() => remove(row.id)}>x</button>
+  </div>
+))}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** with `key={index}`, after deleting row 0 the old row 1 becomes index 0. React thinks it's the **same** element and keeps its DOM input (with the old text).
+
+**Fix:** use a stable ID.
+```tsx
+<div key={row.id}>
+```
+</details>
+
+### Bug 8: A stray "0" appears on the page
+
+**Symptom:** When the cart is empty, a lonely **0** shows up.
+
+```tsx
+{cart.length && <CartSummary items={cart} />}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** `0 && …` evaluates to `0`, and React renders numbers (it doesn't render `false`, `null`, or `undefined`).
+
+**Fix:**
+```tsx
+{cart.length > 0 && <CartSummary items={cart} />}
+```
+</details>
+
+### Bug 9: Hydration mismatch
+
+**Symptom:** *"Hydration failed because the server rendered text didn't match the client."*
+
+```tsx
+"use client";
+
+export default function Greeting() {
+  const hour = new Date().getHours();
+  return <p>{hour < 12 ? "Good morning" : "Good evening"}</p>;
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** the component renders on the **server** (server time or timezone) and again in the **browser** (user's time or timezone). The outputs differ. The same happens with `Math.random()`, `Date.now()`, `window`/`localStorage` checks, or invalid HTML nesting like `<div>` inside `<p>`.
+
+**Fixes (choose one):**
+1. Render it **only in the browser** with `next/dynamic` and `{ ssr: false }` (as in Step 5).
+2. For tiny, harmless text differences such as timestamps, add `suppressHydrationWarning` to that element:
+   ```tsx
+   <p suppressHydrationWarning>{hour < 12 ? "Good morning" : "Good evening"}</p>
+   ```
+3. Make it deterministic: compute it on the server (pass it as a prop), or use the user's timezone from a cookie.
+
+Also check for **invalid HTML nesting** and **browser extensions** that modify the page.
+</details>
+
+### Bug 10: "useState only works in Client Components"
+
+**Symptom:** Build or dev error mentioning `useState`, or *"This React Hook only works in a Client Component."*
+
+```tsx
+// components/LikeButton.tsx
+import { useState } from "react";
+
+export default function LikeButton() {
+  const [likes, setLikes] = useState(0);
+  return <button onClick={() => setLikes(likes + 1)}>♥ {likes}</button>;
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** in the App Router, files are **Server Components** by default, and hooks and event handlers need the browser.
+
+**Fix:** add the directive as the **first line** of the file.
+```tsx
+"use client";
+
+import { useState } from "react";
+// ...
+```
+</details>
+
+### Bug 11: "Event handlers cannot be passed to Client Component props"
+
+**Symptom:** Error when rendering a page.
+
+```tsx
+// app/page.tsx (Server Component)
+import LikeButton from "@/components/LikeButton"; // a "use client" component
+
+export default function Page() {
+  function handleLike() {
+    console.log("liked");
+  }
+  return <LikeButton onLike={handleLike} />;
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** props from a Server Component to a Client Component must be **serializable** (strings, numbers, plain objects, arrays, JSX, Promises). Regular functions can't be sent over the network. The same error happens with `<button onClick={…}>` written directly in a Server Component.
+
+**Fixes:**
+1. Move the handler **into the Client Component** (most common).
+2. If the function must run on the **server**, make it a **Server Action** (`"use server"`), which *can* be passed as a prop.
+</details>
+
+### Bug 12: Async Client Component
+
+**Symptom:** Error such as *"async/await is not yet supported in Client Components"*, or the component never renders.
+
+```tsx
+"use client";
+
+export default async function Posts() {
+  const posts = await fetch("https://api.example.com/posts").then((r) => r.json());
+  return <ul>{posts.map((p: Post) => <li key={p.id}>{p.title}</li>)}</ul>;
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** Client Components **can't be `async`**.
+
+**Fix:** remove `"use client"` and make it a Server Component (if it doesn't need hooks or events):
+```tsx
+export default async function Posts() {
+  const posts: Post[] = await fetch("https://api.example.com/posts").then((r) => r.json());
+  return <ul>{posts.map((p) => <li key={p.id}>{p.title}</li>)}</ul>;
+}
+```
+Wrap it in `<Suspense>` where it's used. If interactivity is also needed, fetch on the server and **pass the data as props** to a small Client Component.
+</details>
+
+### Bug 13: `params.id` is undefined
+
+**Symptom:** The dynamic page shows nothing for the ID, or TypeScript complains about `params.id`.
+
+```tsx
+// app/products/[id]/page.tsx
+export default function ProductPage({ params }: { params: { id: string } }) {
+  return <h1>Product {params.id}</h1>;
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** since Next.js 15, `params` (and `searchParams`) are **Promises**.
+
+**Fix:**
+```tsx
+export default async function ProductPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  return <h1>Product {id}</h1>;
+}
+```
+Add a `loading.tsx` or `<Suspense>` if the build asks for one (Cache Components). In a Client Component, use `useParams()` instead.
+</details>
+
+### Bug 14: Updating one field erases the others
+
+**Symptom:** After typing a new name, the user's email disappears.
+
+```tsx
+const [user, setUser] = useState({ name: "Ana", email: "ana@mail.com" });
+
+<input
+  value={user.name}
+  onChange={(e) => setUser({ name: e.target.value })}
+/>
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** unlike old class `setState`, the `useState` setter **replaces** the whole value; it doesn't merge. (TypeScript would also flag the missing `email`.)
+
+**Fix:** spread the previous object.
+```tsx
+onChange={(e) => setUser((prev) => ({ ...prev, name: e.target.value }))}
+```
+</details>
+
+### Bug 15: "A component is changing an uncontrolled input to be controlled"
+
+**Symptom:** A console warning appears when you start typing.
+
+```tsx
+const [email, setEmail] = useState<string>();
+
+<input value={email} onChange={(e) => setEmail(e.target.value)} />
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** the initial value is `undefined`, so React treats the input as **uncontrolled**. Once you type, it gets a string and becomes **controlled**.
+
+**Fix:** always start with a defined value.
+```tsx
+const [email, setEmail] = useState("");
+```
+</details>
+
+### Bug 16: The form ignores the new user
+
+**Symptom:** You pick another user in a list, but the edit box still shows the **previous** user's name.
+
+```tsx
+function EditName({ initialName }: { initialName: string }) {
+  const [name, setName] = useState(initialName);
+  return <input value={name} onChange={(e) => setName(e.target.value)} />;
+}
+
+// parent
+<EditName initialName={selectedUser.name} />
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** `useState(initialName)` uses the argument **only on the first render**. Later prop changes are ignored.
+
+**Fix:** give the component a `key`. A new key makes React create a **fresh** instance with fresh state.
+```tsx
+<EditName key={selectedUser.id} initialName={selectedUser.name} />
+```
+Avoid "syncing" the prop into state with `useEffect`.
+</details>
+
+### Bug 17: "Rendered more hooks than during the previous render"
+
+**Symptom:** It crashes when `isLoggedIn` changes.
+
+```tsx
+function Profile({ isLoggedIn }: { isLoggedIn: boolean }) {
+  if (!isLoggedIn) return <p>Please log in</p>;
+
+  const [tab, setTab] = useState("info");
+  return <Tabs value={tab} onChange={setTab} />;
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** the early `return` means `useState` is called on some renders but not others, which breaks the hook order.
+
+**Fix:** call all hooks **before** any early return.
+```tsx
+function Profile({ isLoggedIn }: { isLoggedIn: boolean }) {
+  const [tab, setTab] = useState("info");
+  if (!isLoggedIn) return <p>Please log in</p>;
+  return <Tabs value={tab} onChange={setTab} />;
+}
+```
+</details>
+
+### Bug 18: Context value is always the default
+
+**Symptom:** `useContext` returns `null` or the default even though you "set it up".
+
+```tsx
+// app/layout.tsx
+<body>
+  <Header />            {/* uses useTheme() */}
+  <ThemeProvider>
+    {children}
+  </ThemeProvider>
+</body>
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** `Header` is **outside** the provider. Context only reaches components **inside** it.
+
+**Fix:**
+```tsx
+<body>
+  <ThemeProvider>
+    <Header />
+    {children}
+  </ThemeProvider>
+</body>
+```
+A `useTheme()` hook that throws when the context is `null` (like Step 7) makes this bug obvious.
+</details>
+
+### Bug 19: The submit button never shows "Saving…"
+
+**Symptom:** `pending` from `useFormStatus` is always `false`.
+
+```tsx
+"use client";
+import { useFormStatus } from "react-dom";
+
+export default function ContactForm({ action }: { action: (fd: FormData) => Promise<void> }) {
+  const { pending } = useFormStatus();
+  return (
+    <form action={action}>
+      <input name="email" />
+      <button disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+    </form>
+  );
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** `useFormStatus` reads the status of a **parent** `<form>`. Here it's called in the component that *renders* the form, so there's no parent form.
+
+**Fix:** move it into a child component.
+```tsx
+function SubmitButton() {
+  const { pending } = useFormStatus();
+  return <button disabled={pending}>{pending ? "Saving…" : "Save"}</button>;
+}
+
+export default function ContactForm({ action }: { action: (fd: FormData) => Promise<void> }) {
+  return (
+    <form action={action}>
+      <input name="email" />
+      <SubmitButton />
+    </form>
+  );
+}
+```
+Alternatively, use the `isPending` value from `useActionState`.
+</details>
+
+### Bug 20: The API key is `undefined` in the browser
+
+**Symptom:** `process.env.WEATHER_API_KEY` works in a Server Component but is `undefined` in a Client Component.
+
+```tsx
+"use client";
+
+export default function Weather() {
+  const key = process.env.WEATHER_API_KEY; // undefined
+  // fetch(`https://api.weather.com?key=${key}`) ...
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** Next.js exposes to the browser **only** variables prefixed with `NEXT_PUBLIC_`. This is a security feature.
+
+**Fix:** **don't** rename a secret to `NEXT_PUBLIC_`, because that would leak it to every visitor. Call the API on the **server** (a Server Component, Server Action, or Route Handler) and send only the result to the client. Use `NEXT_PUBLIC_` only for values that are safe to be public (like an analytics site ID).
+</details>
+
+### Bug 21: The page reloads when submitting
+
+**Symptom:** The page flashes and all state resets on submit.
+
+```tsx
+function Search({ onSearch }: { onSearch: (q: string) => void }) {
+  const [q, setQ] = useState("");
+  return (
+    <form onSubmit={() => onSearch(q)}>
+      <input value={q} onChange={(e) => setQ(e.target.value)} />
+    </form>
+  );
+}
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** a normal HTML form submission **navigates and reloads** the page.
+
+**Fix:**
+```tsx
+<form
+  onSubmit={(e) => {
+    e.preventDefault();
+    onSearch(q);
+  }}
+>
+```
+(With `<form action={serverAction}>`, React handles this for you.)
+</details>
+
+### Bug 22: Data is stored twice and gets out of sync
+
+**Symptom:** "Total" sometimes shows an old number.
+
+```tsx
+const [items, setItems] = useState<Item[]>([]);
+const [total, setTotal] = useState(0);
+
+useEffect(() => {
+  setTotal(items.reduce((sum, i) => sum + i.price, 0));
+}, [items]);
+```
+
+<details>
+<summary>Show answer</summary>
+
+**Why:** `total` is **derived** from `items`. Storing it causes an extra render (with a stale total for one frame) and can drift out of sync. The lint rule `react-hooks/set-state-in-effect` also flags it.
+
+**Fix:** calculate it during render.
+```tsx
+const [items, setItems] = useState<Item[]>([]);
+const total = items.reduce((sum, i) => sum + i.price, 0);
+```
+If it's truly expensive, wrap it: `useMemo(() => …, [items])`.
+</details>
+
+---
+
+## Error message lookup table
+
+| Error / warning | Usual cause | Fix |
+|---|---|---|
+| `Too many re-renders` | Calling `setState` during render, e.g. `onClick={fn()}` | Pass a function: `onClick={() => fn()}` ([Bug 3](#bug-3-too-many-re-renders)) |
+| `Maximum update depth exceeded` | An effect sets state that is also its dependency, or an object/array dependency | Fix dependencies, use primitives ([Bug 4](#bug-4-the-effect-fetches-in-an-endless-loop)) |
+| `Each child in a list should have a unique "key" prop` | Missing `key` in `.map()` | `key={item.id}` |
+| `Objects are not valid as a React child` | Rendering an object: `{user}` | Render a field (`{user.name}`) or `JSON.stringify(user)` |
+| `Cannot read properties of undefined (reading 'map')` | Data not loaded yet, or wrong shape | Default to `[]`, use `data?.map`, check the API response |
+| `Rendered more/fewer hooks than during the previous render` | Hook inside a condition or after an early return | Hooks at the top level ([Bug 17](#bug-17-rendered-more-hooks-than-during-the-previous-render)) |
+| `A component is changing an uncontrolled input to be controlled` | `value` starts as `undefined` | Initialize with `""` ([Bug 15](#bug-15-a-component-is-changing-an-uncontrolled-input-to-be-controlled)) |
+| `Hydration failed…` / `Text content does not match` | Server and client render differently (dates, random, `window`, invalid HTML) | [Bug 9](#bug-9-hydration-mismatch) |
+| `You're importing a component that needs useState…` | Hook in a Server Component | Add `"use client"` ([Bug 10](#bug-10-usestate-only-works-in-client-components)) |
+| `Event handlers cannot be passed to Client Component props` / `Functions cannot be passed directly to Client Components` | Passing a function from server to client | [Bug 11](#bug-11-event-handlers-cannot-be-passed-to-client-component-props) |
+| `async/await is not yet supported in Client Components` | `async` component with `"use client"` | [Bug 12](#bug-12-async-client-component) |
+| `localStorage is not defined` / `window is not defined` | Browser API used during server rendering | Use it in effects or handlers, or `dynamic(…, { ssr: false })` (Step 5) |
+| Build error about data accessed **outside of `<Suspense>`** | Request data (`params`, `cookies()`, `connection()`, `usePathname()` on dynamic routes) without a boundary | Add `<Suspense>` or `loading.tsx` (Step 8) |
+| `Module not found: Can't resolve '@/components/X'` | Wrong path, file-name case mismatch, or missing file | Check spelling and case (`TaskItem` ≠ `taskItem`) |
+| `Element type is invalid… got: undefined` | Default vs. named import mismatch | `import X from` for `export default`; `import { X } from` for named exports |
+| `useRouter` errors / `NextRouter was not mounted` | Imported from `next/router` in the App Router | `import { useRouter } from "next/navigation"` |
+| `Calling setState synchronously within an effect` (lint) | Deriving or initializing state inside `useEffect` | Compute during render, use a lazy initializer, or use a `key` ([Bug 22](#bug-22-data-is-stored-twice-and-gets-out-of-sync)) |
+| Changes don't show after a Server Action | No refresh or revalidation | Call `refresh()` or `revalidatePath()` in the action (Step 10) |
+
+### General debugging checklist
+
+1. **Read the full error.** Next.js shows the file and line in the browser overlay and terminal.
+2. Check the **browser console** *and* the **terminal running `npm run dev`**. Server Component errors appear in the terminal.
+3. Use **React DevTools** (browser extension) to inspect props, state, and why a component rendered.
+4. Add `console.log` **before** the `return` to see values per render.
+5. Run `npm run lint`. The hooks rules catch many bugs before you run the code.
+6. Run `npm run build`. It catches type errors and missing `<Suspense>` boundaries.
+7. Reduce the problem: comment out parts until the bug disappears, and the last thing removed is the culprit.
+8. Restart the dev server or delete `.next/` if something looks impossibly stale.
+
+Happy coding! 🚀:w
+:

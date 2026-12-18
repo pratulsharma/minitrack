@@ -61,7 +61,10 @@ export async function deleteTask(id:string): Promise<boolean> {
 export async function createTask2(task:Task): Promise<Task| null> {
 
   // db query --> pass the task in the query and save it in the db 
-  const result = await getPool().query
+  const result = await getPool().query(
+    
+
+  )
 console.log("test")
 return "something"
 }

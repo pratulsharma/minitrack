@@ -576,4 +576,20 @@ write path<span style="color: red;">****</span>
 
     type RouteContext = { params: Promise<{id: string}> } // this means that params.is is not valid - {id} = await params is valid because params is async 
     - lets finish the primer on ts 
-    - 
+    
+    #### 13/12/2026
+
+    - load balancers - check the healthy server, use round robin to send the traffic to different servers, for we can use layer 7 LB so that we can check the payload and based on that we can route the traffic.
+    - for this app since the amount of read is multiple xx larger than the write we will have separate LBs for read and write.
+    - For read we will also have cache. Now since we have multiple servers to serve the requests we should have a common cache so the source of truth for each server is same. 
+    - What all things we need to take care of when deciding to use the cache?
+     - how big the cache needs to be? --> how do we decide?
+     - how long the data should stay in the cache / TTL
+     - cache evication policy --> what data should go out when new data come in 
+     - can the cache be in the server or should be separate?
+     - Different types of caches -> write through -> when u write in the DB; you write in the case each time (advantage -> cache has the latest data/ never out of sync)
+     - Read through 
+       continue with this tomorrow
+
+    - BE coding: Lets try to finish the GET, PUT, PATCH, DELETE for today
+    - First lets write the functions for creating the task: In the SQL; adding a record we use INSERT into <dbname> (<attribute1>) (<attribute2>) values($1,$2), [att1,att2]
